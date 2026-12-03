@@ -1,77 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
-import {
-  Activity,
-  ArrowRight,
-  Building2,
-  FileHeart,
-  FlaskConical,
-  HeartPulse,
-  Pill,
-  ShieldCheck,
-  Stethoscope,
-} from "lucide-react";
+import { Activity, HeartPulse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClarityPrivacySection } from "@/components/home/clarity-privacy-section";
+import { CareNetworkSection } from "@/components/home/care-network-section";
 import {
   AnimatedHealthScore,
   BentoCardMotion,
   HeroReveal,
   HomepageMotionProvider,
   RestingPulseRing,
-  ScrollReveal,
 } from "@/components/motion/home-motion";
-
-const CARE_SPACES = [
-  {
-    number: "01",
-    title: "Patients & Families",
-    href: "/patient",
-    icon: FileHeart,
-    description:
-      "Keep lab reports, prescriptions, allergies, antenatal visits, and family care records together — easy to read and always in your hands.",
-  },
-  {
-    number: "02",
-    title: "Doctors",
-    href: "/professional",
-    icon: Stethoscope,
-    description:
-      "Review the patient history you have been invited to see, write clear visit notes, and send prescriptions without paperwork delays.",
-  },
-  {
-    number: "03",
-    title: "Hospitals & Clinics",
-    href: "/hospital",
-    icon: Building2,
-    description:
-      "Manage departments, daily bookings, and staff schedules directly in Eleehia, or link the clinic software you already use.",
-  },
-  {
-    number: "04",
-    title: "Laboratories",
-    href: "/laboratory",
-    icon: FlaskConical,
-    description:
-      "Track test orders from sample collection to final sign-off and send finished results straight to the patient and doctor.",
-  },
-  {
-    number: "05",
-    title: "Pharmacies",
-    href: "/pharmacy",
-    icon: Pill,
-    description:
-      "Confirm prescriptions quickly, record what was dispensed, and help patients stay on track with refills.",
-  },
-  {
-    number: "06",
-    title: "Trust & Verification",
-    href: "/admin",
-    icon: ShieldCheck,
-    description:
-      "Every doctor, hospital, laboratory, and pharmacy is checked before joining Eleehia so patients know who they are visiting.",
-  },
-];
 
 export default function LandingPage() {
   return (
@@ -79,7 +18,6 @@ export default function LandingPage() {
       <div className="bg-white">
         {/* Reference-Matched Centered Editorial Hero + Animated 3-Column Bento Visual */}
         <section className="mx-auto max-w-6xl px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:px-8">
-          {/* Staggered Centered Header */}
           <div className="mx-auto max-w-2xl text-center space-y-5">
             <HeroReveal delay={0}>
               <p className="text-xs font-medium tracking-wide text-slate-600">
@@ -117,7 +55,6 @@ export default function LandingPage() {
 
           {/* 3-Column Animated Bento Showcase */}
           <div className="mt-12 grid gap-4 md:grid-cols-12 md:items-stretch">
-            {/* Left Wide Monochrome Portrait Card (6 cols) */}
             <BentoCardMotion
               delay={0.22}
               className="relative min-h-[340px] overflow-hidden rounded-2xl bg-slate-900 sm:min-h-[410px] md:col-span-6"
@@ -176,7 +113,6 @@ export default function LandingPage() {
               </div>
             </BentoCardMotion>
 
-            {/* Middle Stacked Column (3 cols) */}
             <div className="grid grid-cols-2 gap-4 md:col-span-3 md:grid-cols-1 md:grid-rows-2">
               <BentoCardMotion
                 delay={0.28}
@@ -221,7 +157,6 @@ export default function LandingPage() {
               </BentoCardMotion>
             </div>
 
-            {/* Right Tall Deep-Forest Health Score Card (3 cols) */}
             <BentoCardMotion
               delay={0.38}
               className="flex min-h-[340px] flex-col justify-between rounded-2xl bg-[#0B2B1E] p-5 text-white sm:min-h-[410px] md:col-span-3"
@@ -250,67 +185,11 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* Upgraded Full-Bleed Background Clarity & Privacy Section */}
+        {/* Full-Bleed Background Clarity & Privacy Section */}
         <ClarityPrivacySection />
 
-        {/* Care Network Index — Staggered Scroll Reveal */}
-        <section
-          id="care-network"
-          className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8"
-        >
-          <ScrollReveal className="max-w-xl space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#2E6B4E]">
-              Built For Every Part of Care
-            </p>
-            <h2 className="font-editorial text-balance text-3xl font-normal text-slate-950 sm:text-4xl">
-              One home for patients and the care teams who serve them
-            </h2>
-          </ScrollReveal>
-
-          <div className="mt-10 grid border-t border-slate-200/90 sm:grid-cols-2 lg:grid-cols-3">
-            {CARE_SPACES.map((space, idx) => {
-              const Icon = space.icon;
-              return (
-                <ScrollReveal
-                  key={space.href}
-                  delay={idx * 0.05}
-                  className="border-b border-slate-200/90 sm:odd:border-r lg:border-r lg:[&:nth-child(3n)]:border-r-0"
-                >
-                  <Link
-                    href={space.href}
-                    className="group flex h-full flex-col justify-between p-7 transition-colors duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-[#FAFBF9]"
-                  >
-                    <div className="space-y-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="tabular-nums text-xs font-medium text-slate-400">
-                          {space.number}
-                        </span>
-                        <Icon
-                          className="h-5 w-5 text-[#2E6B4E] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-105"
-                          aria-hidden="true"
-                        />
-                      </div>
-                      <h3 className="text-base font-semibold text-slate-950 transition-colors duration-150 group-hover:text-[#2E6B4E]">
-                        {space.title}
-                      </h3>
-                      <p className="text-pretty text-sm leading-relaxed text-slate-600">
-                        {space.description}
-                      </p>
-                    </div>
-
-                    <span className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2E6B4E]">
-                      Open
-                      <ArrowRight
-                        className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-1"
-                        aria-hidden="true"
-                      />
-                    </span>
-                  </Link>
-                </ScrollReveal>
-              );
-            })}
-          </div>
-        </section>
+        {/* Asymmetric Editorial Bento Care Network Section */}
+        <CareNetworkSection />
       </div>
     </HomepageMotionProvider>
   );
