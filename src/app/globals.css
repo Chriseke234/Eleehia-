@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-editorial), Georgia, Cambria, serif;
+  --font-mono: var(--font-clinical-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --eleehia-canvas: #f9faf8;
+  --eleehia-surface: #ffffff;
+  --eleehia-hairline: #e5e7eb;
+  --eleehia-ink: #0f172a;
+  --eleehia-muted: #475569;
+  --eleehia-primary: #047857;
+  --eleehia-primary-hover: #065f46;
+  --eleehia-accent: #0f766e;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--eleehia-canvas);
+  color: var(--eleehia-ink);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.font-editorial {
+  font-family: var(--font-editorial), Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+.clinical-mono {
+  font-family: var(--font-clinical-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
