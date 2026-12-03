@@ -35,10 +35,12 @@ import {
 } from "@/config/workspaces";
 import type { AuthenticatedActor, WorkspaceId } from "@/types/domain";
 import { BrandLogo } from "@/components/shared/brand-logo";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utilities/format";
 
-const ICON_MAP: Record<WorkspaceNavItem["icon"], React.ComponentType<{ className?: string }>> = {
+const ICON_MAP: Record<
+  WorkspaceNavItem["icon"],
+  React.ComponentType<{ className?: string }>
+> = {
   "layout-dashboard": LayoutDashboard,
   "file-heart": FileHeart,
   sparkles: Sparkles,
@@ -68,9 +70,11 @@ interface WorkspaceShellProps {
 }
 
 /**
- * Single Unified Responsive Workspace Shell shared across all 6 Eleehia workspaces.
- * Prevents layout duplication while giving each role its own navigation,
- * context badge, and seamless multi-role workspace switcher.
+ * Unified Dashboard Shell hardened with ibelick/ui-skills (baseline-ui):
+ * - Uses min-h-dvh (never h-screen) to avoid mobile address-bar clipping.
+ * - Explicit aria-labels on all icon-only buttons.
+ * - Compositor-only, <=200ms ease-out micro-transitions.
+ * - Clean, jargon-free human navigation labels.
  */
 export function WorkspaceShell({
   workspaceId,
@@ -84,7 +88,10 @@ export function WorkspaceShell({
   const config = WORKSPACE_CONFIGS[workspaceId];
 
   const renderNav = (onNavigate?: () => void) => (
-    <nav className="flex-1 space-y-1 px-3 py-4" aria-label={`${config.name} navigation`}>
+    <nav
+      className="flex-1 space-y-0.5 px-3 py-3"
+      aria-label={`${config.name} navigation`}
+    >
       {config.navItems.map((item) => {
         const Icon = ICON_MAP[item.icon];
         const isActive =
@@ -101,26 +108,20 @@ export function WorkspaceShell({
             href={item.href}
             onClick={onNavigate}
             className={cn(
-              "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E]",
               isActive
-                ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/70"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                ? "bg-[#EAF3EE] text-[#1D4E38]"
+                : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-950"
             )}
           >
-            <span className="flex items-center gap-3">
-              <Icon
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  isActive ? "text-emerald-600" : "text-slate-400"
-                )}
-              />
-              <span>{item.label}</span>
-            </span>
-            {item.badge && (
-              <Badge variant="ai" className="px-2 py-0 text-[10px]">
-                {item.badge}
-              </Badge>
-            )}
+            <Icon
+              className={cn(
+                "h-4 w-4 shrink-0",
+                isActive ? "text-[#2E6B4E]" : "text-slate-400"
+              )}
+              aria-hidden="true"
+            />
+            <span className="truncate">{item.label}</span>
           </Link>
         );
       })}
@@ -128,47 +129,51 @@ export function WorkspaceShell({
   );
 
   return (
-    <div className="min-h-screen bg-[#F9FAF8] lg:flex">
+    <div className="min-h-dvh bg-[#FAFBF9] lg:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200/90 bg-white">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200/80 bg-white">
         <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5">
           <BrandLogo href="/" size="sm" />
-          <Badge variant="default" className="text-[11px]">
-            {config.shortName}
-          </Badge>
         </div>
 
-        {/* Multi-Role Workspace Switcher */}
+        {/* Account Space Switcher */}
         <div className="border-b border-slate-100 p-3">
           <div className="relative">
             <button
               type="button"
               onClick={() => setSwitcherOpen((prev) => !prev)}
-              className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left text-xs transition hover:bg-slate-100 cursor-pointer"
+              className="flex w-full items-center justify-between rounded-lg border border-slate-200/90 bg-[#FAFBF9] px-3 py-2 text-left text-xs transition-colors duration-150 hover:bg-slate-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E] cursor-pointer"
               aria-expanded={switcherOpen}
+              aria-label="Switch care view"
             >
               <div className="min-w-0">
                 <p className="font-semibold text-slate-900 truncate">
                   {config.name}
                 </p>
                 <p className="text-[11px] text-slate-500 truncate">
-                  Switch role workspace
+                  Switch view
                 </p>
               </div>
-              <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ease-out",
+                  switcherOpen && "rotate-180"
+                )}
+                aria-hidden="true"
+              />
             </button>
 
             {switcherOpen && (
-              <div className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+              <div className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
                 {WORKSPACE_LIST.map((ws) => (
                   <Link
                     key={ws.id}
                     href={ws.basePath}
                     onClick={() => setSwitcherOpen(false)}
                     className={cn(
-                      "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs transition",
+                      "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs transition-colors duration-150",
                       ws.id === workspaceId
-                        ? "bg-emerald-50 font-semibold text-emerald-800"
+                        ? "bg-[#EAF3EE] font-semibold text-[#1D4E38]"
                         : "text-slate-700 hover:bg-slate-100"
                     )}
                   >
@@ -185,10 +190,10 @@ export function WorkspaceShell({
 
         <div className="flex-1 overflow-y-auto">{renderNav()}</div>
 
-        {/* Actor Footer */}
-        <div className="border-t border-slate-100 p-4">
-          <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
+        {/* Account Footer */}
+        <div className="border-t border-slate-100 p-3.5">
+          <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2E6B4E] text-xs font-semibold text-white">
               {actor.fullName
                 .split(" ")
                 .map((n) => n[0])
@@ -207,20 +212,21 @@ export function WorkspaceShell({
         </div>
       </aside>
 
-      {/* Mobile & Tablet Drawer */}
+      {/* Mobile & Tablet Slide-Over Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
           />
-          <div className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl">
+          <div className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl pb-[env(safe-area-inset-bottom)]">
             <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4">
               <BrandLogo href="/" size="sm" />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
                 aria-label="Close navigation menu"
               >
                 <X className="h-5 w-5" />
@@ -228,7 +234,7 @@ export function WorkspaceShell({
             </div>
             <div className="border-b border-slate-100 p-3">
               <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Workspaces
+                Switch View
               </p>
               <div className="grid grid-cols-2 gap-1.5">
                 {WORKSPACE_LIST.map((ws) => (
@@ -237,9 +243,9 @@ export function WorkspaceShell({
                     href={ws.basePath}
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
-                      "rounded-lg px-2.5 py-1.5 text-xs font-medium text-center border",
+                      "rounded-lg px-2.5 py-1.5 text-xs font-medium text-center border transition-colors duration-150",
                       ws.id === workspaceId
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        ? "border-[#2E6B4E]/30 bg-[#EAF3EE] text-[#1D4E38]"
                         : "border-slate-200 text-slate-600 hover:bg-slate-50"
                     )}
                   >
@@ -256,19 +262,19 @@ export function WorkspaceShell({
       )}
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col lg:pl-72">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+      <div className="flex flex-1 flex-col lg:pl-64">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-slate-700 hover:bg-slate-100 lg:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
               aria-label="Open navigation menu"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900 sm:text-base">
+              <p className="truncate text-sm font-semibold text-slate-950">
                 {config.name}
               </p>
               <p className="hidden truncate text-xs text-slate-500 sm:block">
@@ -277,22 +283,17 @@ export function WorkspaceShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {actor.isDemoSession && (
-              <Badge variant="warning" className="hidden sm:inline-flex">
-                Synthetic Preview Mode
-              </Badge>
-            )}
+          <div className="flex items-center gap-2">
             <Link
               href="/patient/notifications"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
-              aria-label="Notifications and security alerts"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors duration-150 hover:bg-slate-50"
+              aria-label="View reminders and alerts"
             >
               <Bell className="h-4 w-4" />
             </Link>
             <Link
               href="/login"
-              className="hidden sm:inline-flex items-center rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="hidden sm:inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50"
             >
               Account
             </Link>
@@ -300,7 +301,7 @@ export function WorkspaceShell({
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-6xl">{children}</div>
+          <div className="mx-auto max-w-5xl">{children}</div>
         </main>
       </div>
     </div>

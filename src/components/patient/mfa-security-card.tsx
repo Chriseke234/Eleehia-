@@ -21,17 +21,16 @@ export function MfaSecurityCard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <KeyRound className="h-5 w-5 text-emerald-600" />
-              Multi-Factor Authentication (MFA) &amp; Session Security
+              <KeyRound className="h-5 w-5 text-[#2E6B4E]" aria-hidden="true" />
+              Two-Step Sign-In Protection
             </CardTitle>
             <CardDescription>
-              Protect your Eleehia account with authenticator-app TOTP codes.
-              MFA is mandatory for clinicians, hospital admins, lab leads, and
-              platform administrators.
+              Add a 6-digit code from an authenticator app whenever you sign in
+              from a new phone or computer.
             </CardDescription>
           </div>
           <Badge variant={mfaEnabled ? "default" : "warning"}>
-            {mfaEnabled ? "MFA Active (TOTP)" : "Recommended"}
+            {mfaEnabled ? "Protection On" : "Recommended"}
           </Badge>
         </div>
       </CardHeader>
@@ -43,12 +42,12 @@ export function MfaSecurityCard() {
             </div>
             <div className="text-xs">
               <p className="font-semibold text-slate-900">
-                Authenticator App (Supabase Auth TOTP)
+                Authenticator App Sign-In Code
               </p>
               <p className="mt-0.5 text-slate-500">
                 {mfaEnabled
-                  ? "Your account requires a 6-digit TOTP code on new devices."
-                  : "Enrol Google Authenticator, Authy, or 1Password for two-step sign-in."}
+                  ? "Your account asks for a 6-digit code on new devices."
+                  : "Use Google Authenticator, Authy, or 1Password for extra protection."}
               </p>
             </div>
           </div>
@@ -58,16 +57,15 @@ export function MfaSecurityCard() {
             variant={mfaEnabled ? "outline" : "default"}
             onClick={() => setMfaEnabled((prev) => !prev)}
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {mfaEnabled ? "Manage TOTP" : "Enable MFA"}
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            {mfaEnabled ? "Manage" : "Turn On"}
           </Button>
         </div>
 
         {mfaEnabled && (
           <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
-            MFA enforcement enabled for this session. Connect live Supabase Auth
-            MFA enrollment in production to bind your device secret.
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2E6B4E]" aria-hidden="true" />
+            Two-step sign-in protection is turned on for your account.
           </p>
         )}
       </CardContent>

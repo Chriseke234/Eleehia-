@@ -90,9 +90,10 @@ export function AppointmentsManager({
       {showBooking && (
         <Card className="border-emerald-200 bg-emerald-50/40">
           <CardHeader>
-            <CardTitle>Schedule a Verified Consultation</CardTitle>
+            <CardTitle>Book a Doctor Visit</CardTitle>
             <CardDescription>
-              Bookings are validated server-side to prevent conflicting slots.
+              Pick your preferred doctor, visit type, and time — we check
+              availability automatically so slots never double-book.
             </CardDescription>
           </CardHeader>
           <CardContent>

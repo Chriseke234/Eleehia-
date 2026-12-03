@@ -43,10 +43,10 @@ export function DocumentReaderWorkspace({
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span className="inline-flex items-center gap-1">
-                  <Lock className="h-3.5 w-3.5 text-emerald-600" />
-                  Private Supabase Storage · {doc.fileSizeLabel}
+                  <Lock className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
+                  Private File · {doc.fileSizeLabel}
                 </span>
-                <span>{formatClinicalDate(doc.uploadedAt)}</span>
+                <span className="tabular-nums">{formatClinicalDate(doc.uploadedAt)}</span>
               </div>
               <Button
                 variant="subtle"
@@ -57,8 +57,8 @@ export function DocumentReaderWorkspace({
                   setSelectedKey((k) => k + 1);
                 }}
               >
-                <Sparkles className="h-3.5 w-3.5" />
-                Load into Eleehia Document Reader
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                Explain This Report
               </Button>
             </CardContent>
           </Card>

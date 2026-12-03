@@ -23,9 +23,10 @@ import {
 import { ProvenanceBadge } from "@/components/shared/provenance-badge";
 
 const QUICK_PROMPTS = [
-  "My lab result shows Haemoglobin 12.6 g/dL, Fasting Glucose 92 mg/dL, and LDL Cholesterol 134 mg/dL. What does this mean?",
-  "What does HbA1c mean and how should I prepare for my blood pressure follow-up?",
-  "I have a mild headache and blood pressure reading of 145/92 mmHg today. What should I ask my doctor?",
+  "My lab result shows Haemoglobin 10.4 g/dL, Fasting Glucose 118 mg/dL, Creatinine 1.5 mg/dL, and LDL 138 mg/dL. Explain these.",
+  "I have fever and chills — should I get a Malaria RDT or a Widal test for typhoid?",
+  "Can I take Lisinopril or Ibuprofen during pregnancy?",
+  "What should someone with Sickle Cell genotype SS watch out for?",
 ];
 
 export function EleehiaAIPanel({
@@ -85,17 +86,17 @@ export function EleehiaAIPanel({
               <div className="flex items-center gap-2">
                 <Badge variant="ai">
                   <Sparkles className="h-3 w-3" />
-                  Eleehia Own AI Engine (eleehia-med-v1)
+                  Evidence-Based Health Guide
                 </Badge>
               </div>
               <CardTitle>
                 {mode === "companion"
-                  ? "Eleehia AI Health Companion"
-                  : "Eleehia Medical Document Intelligence"}
+                  ? "Ask a Health Question"
+                  : "Understand a Lab Report or Prescription"}
               </CardTitle>
               <CardDescription>
-                Ask about symptoms, medical terms, consultation preparation, or
-                paste lab/prescription text for a plain-language explanation.
+                Type your question, symptoms, or paste lines from a lab report
+                to get a clear, everyday explanation.
               </CardDescription>
             </div>
 
@@ -142,11 +143,16 @@ export function EleehiaAIPanel({
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-slate-500">
-                Safety-checked server-side. Never replaces a qualified doctor.
+                For guidance and visit preparation only — always confirm care
+                decisions with your doctor.
               </p>
-              <Button type="submit" disabled={loading || !message.trim()}>
-                <Send className="h-4 w-4" />
-                {loading ? "Analysing with Eleehia AI..." : "Analyse"}
+              <Button
+                type="submit"
+                className="bg-[#2E6B4E] hover:bg-[#24553E]"
+                disabled={loading || !message.trim()}
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+                {loading ? "Checking..." : "Explain"}
               </Button>
             </div>
           </form>
@@ -202,7 +208,6 @@ export function EleehiaAIPanel({
               </div>
               <div className="flex items-center gap-2">
                 <ProvenanceBadge provenance={response.provenanceTag} />
-                <Badge variant="secondary">{response.engineVersion}</Badge>
               </div>
             </div>
             <CardDescription className="text-slate-700 pt-1">
@@ -281,6 +286,21 @@ export function EleehiaAIPanel({
                 </ul>
               </div>
             </div>
+
+            {response.evidenceSources && response.evidenceSources.length > 0 && (
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5">
+                <p className="clinical-mono text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Clinical Evidence Sources Cited
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {response.evidenceSources.map((src) => (
+                    <Badge key={src} variant="secondary">
+                      {src}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-950">
               <strong>Clinical Safety Notice:</strong>{" "}

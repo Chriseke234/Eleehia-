@@ -9,50 +9,49 @@ export default function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-dvh flex flex-col bg-white">
       <PublicNavbar />
       <div className="flex-1">{children}</div>
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <footer className="border-t border-slate-200/80 bg-[#FAFBF9]">
+        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-4">
             <div className="md:col-span-2 space-y-3">
               <BrandLogo href="/" size="sm" showTagline />
-              <p className="max-w-md text-sm text-slate-500 leading-relaxed">
-                A unified, AI-powered healthcare ecosystem connecting patients,
-                clinicians, hospitals, laboratories, and pharmacies — built for
-                Nigeria and architected for global healthcare interoperability.
+              <p className="max-w-md text-sm text-slate-600 leading-relaxed text-pretty">
+                One calm, private home for your medical history, lab results,
+                prescriptions, and care team — built for families and clinics
+                across Nigeria and beyond.
               </p>
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Workspaces
+                For Everyone
               </p>
               <ul className="mt-3 space-y-2 text-sm text-slate-600">
-                <li><Link href="/patient" className="hover:text-emerald-700">Patient &amp; Family</Link></li>
-                <li><Link href="/professional" className="hover:text-emerald-700">Healthcare Professionals</Link></li>
-                <li><Link href="/hospital" className="hover:text-emerald-700">Hospitals &amp; Clinics</Link></li>
-                <li><Link href="/laboratory" className="hover:text-emerald-700">Laboratories</Link></li>
-                <li><Link href="/pharmacy" className="hover:text-emerald-700">Pharmacies</Link></li>
+                <li><Link href="/patient" className="hover:text-emerald-800">Patients &amp; Families</Link></li>
+                <li><Link href="/discover" className="hover:text-emerald-800">Find Doctors &amp; Hospitals</Link></li>
+                <li><Link href="/patient/ai-companion" className="hover:text-emerald-800">Health Guide</Link></li>
+                <li><Link href="/patient/maternal" className="hover:text-emerald-800">Maternal Care</Link></li>
               </ul>
             </div>
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Platform
+                Care Providers
               </p>
               <ul className="mt-3 space-y-2 text-sm text-slate-600">
-                <li><Link href="/discover" className="hover:text-emerald-700">Find Hospitals &amp; Doctors</Link></li>
-                <li><Link href="/patient/ai-companion" className="hover:text-emerald-700">Eleehia AI Companion</Link></li>
-                <li><Link href="/admin" className="hover:text-emerald-700">Governance &amp; Admin</Link></li>
-                <li><Link href="/login" className="hover:text-emerald-700">Sign In</Link></li>
+                <li><Link href="/professional" className="hover:text-emerald-800">Doctors</Link></li>
+                <li><Link href="/hospital" className="hover:text-emerald-800">Hospitals &amp; Clinics</Link></li>
+                <li><Link href="/laboratory" className="hover:text-emerald-800">Laboratories</Link></li>
+                <li><Link href="/pharmacy" className="hover:text-emerald-800">Pharmacies</Link></li>
               </ul>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-slate-100 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
-            <p>© {new Date().getFullYear()} Eleehia Health Systems. All rights reserved.</p>
+          <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-slate-200/70 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
+            <p>© {new Date().getFullYear()} Eleehia Health. All rights reserved.</p>
             <span className="inline-flex items-center gap-1.5 text-slate-600">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              Privacy by design · Explicit patient consent · Audit-logged access
+              <ShieldCheck className="h-4 w-4 text-[#2E6B4E]" aria-hidden="true" />
+              Private by default · You choose who sees your health records
             </span>
           </div>
         </div>

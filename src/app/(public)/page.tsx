@@ -1,36 +1,36 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
   Building2,
   CheckCircle2,
   FileHeart,
   FlaskConical,
+  HeartPulse,
   Lock,
-  Network,
   Pill,
   ShieldCheck,
-  Sparkles,
   Stethoscope,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const WORKSPACE_INDEX = [
+const CARE_SPACES = [
   {
     number: "01",
-    title: "Patient & Family",
+    title: "Patients & Families",
     href: "/patient",
     icon: FileHeart,
     description:
-      "Longitudinal personal health records with authorship provenance, Eleehia AI companion, medical document reader, family & maternal care, and revocable consents.",
+      "Keep lab reports, prescriptions, allergies, antenatal visits, and family care records together — easy to read and always in your hands.",
   },
   {
     number: "02",
-    title: "Healthcare Professionals",
+    title: "Doctors",
     href: "/professional",
     icon: Stethoscope,
     description:
-      "MDCN-verified clinician workspace for consented patient records, AI-assisted SOAP documentation, and audited e-prescriptions.",
+      "Review the patient history you have been invited to see, write clear visit notes, and send prescriptions without paperwork delays.",
   },
   {
     number: "03",
@@ -38,255 +38,330 @@ const WORKSPACE_INDEX = [
     href: "/hospital",
     icon: Building2,
     description:
-      "Native hospital operations — departments, staff permissions, analytics — plus optional Eleehia Connect HL7 FHIR interoperability.",
+      "Manage departments, daily bookings, and staff schedules directly in Eleehia, or link the clinic software you already use.",
   },
   {
     number: "04",
-    title: "Diagnostic Laboratories",
+    title: "Laboratories",
     href: "/laboratory",
     icon: FlaskConical,
     description:
-      "Test catalogues, specimen tracking, role-gated result sign-off, and verified digital delivery straight into patient health records.",
+      "Track test orders from sample collection to final sign-off and send finished results straight to the patient and doctor.",
   },
   {
     number: "05",
-    title: "Community Pharmacies",
+    title: "Pharmacies",
     href: "/pharmacy",
     icon: Pill,
     description:
-      "Scoped prescription verification, audited dispensing logs with pharmacist counseling notes, and medication catalogues.",
+      "Confirm prescriptions quickly, record what was dispensed, and help patients stay on track with refills.",
   },
   {
     number: "06",
-    title: "Platform Governance",
+    title: "Trust & Verification",
     href: "/admin",
     icon: ShieldCheck,
     description:
-      "Institutional and clinician credential verification, Eleehia AI safety monitoring, and metadata-only audit trails without clinical overreach.",
+      "Every doctor, hospital, laboratory, and pharmacy is checked before joining Eleehia so patients know who they are visiting.",
   },
 ];
 
 export default function LandingPage() {
   return (
-    <div className="bg-[#F9FAF8]">
-      {/* Editorial Hero */}
-      <section className="border-b border-slate-200/90 bg-white">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12 lg:px-8">
-          <div className="space-y-7 lg:col-span-6">
-            <p className="clinical-mono text-xs font-medium uppercase tracking-[0.14em] text-emerald-800">
-              Unified Healthcare Ecosystem · Nigeria &amp; Global
-            </p>
+    <div className="bg-white">
+      {/* Reference-Matched Centered Editorial Hero + 3-Column Bento Visual */}
+      <section className="mx-auto max-w-6xl px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:px-8">
+        {/* Centered Header */}
+        <div className="mx-auto max-w-2xl text-center space-y-5">
+          <p className="text-xs font-medium tracking-wide text-slate-600">
+            Personal &amp; Family Healthcare
+          </p>
 
-            <h1 className="font-editorial text-4xl font-medium tracking-tight text-slate-950 sm:text-5xl lg:text-[3.5rem] lg:leading-[1.08]">
-              Access and understand your health — in one trusted platform.
-            </h1>
+          <h1 className="font-editorial text-balance text-4xl font-normal tracking-tight text-slate-950 sm:text-6xl sm:leading-[1.06]">
+            Access and Understand
+            <br />
+            Your Health
+          </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-slate-600 sm:text-[17px]">
-              Eleehia connects patients, doctors, hospitals, laboratories, and
-              pharmacies on a single privacy-first architecture. Own your
-              longitudinal health records, interpret medical documents with
-              Eleehia AI, and book verified care without friction.
-            </p>
+          <p className="mx-auto max-w-lg text-pretty text-sm leading-relaxed text-slate-600 sm:text-base">
+            Keep your medical records, lab results, prescriptions, and doctor
+            visits in one calm, private place — built for you and the people you
+            care for.
+          </p>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link href="/patient">
-                <Button size="lg" className="w-full sm:w-auto">
-                  Open Patient Workspace
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/discover">
-                <Button variant="outline" size="lg" className="w-full sm:w-auto">
-                  Find Verified Hospitals &amp; Doctors
-                </Button>
-              </Link>
-            </div>
+          <div className="pt-2">
+            <Link href="/patient">
+              <Button
+                size="lg"
+                className="h-11 rounded-lg bg-[#2E6B4E] px-7 text-sm font-medium text-white hover:bg-[#24553E]"
+              >
+                Open My Health Profile
+              </Button>
+            </Link>
+          </div>
+        </div>
 
-            <div className="grid grid-cols-3 gap-6 border-t border-slate-200/80 pt-6">
-              <div>
-                <p className="clinical-mono text-2xl font-semibold text-slate-950">
-                  06
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Role-based workspaces
-                </p>
+        {/* 3-Column Bento Showcase (Matched to Uploaded Reference Composition) */}
+        <div className="mt-12 grid gap-4 md:grid-cols-12 md:items-stretch">
+          {/* Left Wide Monochrome Portrait Card (6 cols) */}
+          <div className="relative min-h-[340px] overflow-hidden rounded-2xl bg-slate-900 sm:min-h-[410px] md:col-span-6">
+            <Image
+              src="https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=1200&q=80"
+              alt="Healthy woman smiling in calm portrait"
+              fill
+              priority
+              className="object-cover object-top grayscale contrast-110"
+              sizes="(max-width: 768px) 100vw, 50vw"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-900/20 to-slate-900/35" />
+
+            {/* Subtle Coral Top-Right Geometric Accent */}
+            <div
+              className="absolute right-0 top-0 h-14 w-14 bg-[#FF8A5B]"
+              aria-hidden="true"
+            />
+            {/* Subtle Lilac Bottom-Right Diagonal Accent */}
+            <div
+              className="absolute bottom-0 right-0 h-20 w-20 bg-[#D9B8FF]"
+              style={{ clipPath: "polygon(100% 0, 0 100%, 100% 100%)" }}
+              aria-hidden="true"
+            />
+
+            {/* Overlaid Health Readings */}
+            <div className="relative z-10 flex h-full flex-col justify-between p-6 text-white">
+              <div className="space-y-4">
+                <div>
+                  <p className="text-[11px] font-medium text-white/80">
+                    Blood Pressure
+                  </p>
+                  <p className="tabular-nums text-3xl font-medium tracking-tight">
+                    124/78{" "}
+                    <span className="text-xs font-normal text-white/75">
+                      mmHg
+                    </span>
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[11px] font-medium text-white/80">
+                    Haemoglobin
+                  </p>
+                  <p className="tabular-nums text-3xl font-medium tracking-tight">
+                    12.6{" "}
+                    <span className="text-xs font-normal text-white/75">
+                      g/dL
+                    </span>
+                  </p>
+                </div>
               </div>
-              <div>
-                <p className="clinical-mono text-2xl font-semibold text-slate-950">
-                  100%
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  RLS &amp; consent-gated PHR
-                </p>
-              </div>
-              <div>
-                <p className="clinical-mono text-2xl font-semibold text-slate-950">
-                  PWA
-                </p>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Zero-PHI offline shell
-                </p>
-              </div>
+
+              <p className="max-w-xs text-xs leading-relaxed text-white/90 text-pretty">
+                Your latest lab report and resting blood pressure are within a
+                healthy range for your upcoming checkup.
+              </p>
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <figure className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white">
-              <div className="relative aspect-[4/3] w-full bg-slate-100">
-                <Image
-                  src="https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1400&q=80"
-                  alt="Healthcare clinician reviewing digital health records with a patient"
-                  fill
-                  className="object-cover"
-                  priority
-                  sizes="(max-width: 1024px) 100vw, 50vw"
+          {/* Middle Stacked Column (3 cols) */}
+          <div className="grid grid-cols-2 gap-4 md:col-span-3 md:grid-cols-1 md:grid-rows-2">
+            {/* Top Arched Portrait Card */}
+            <div className="relative min-h-[195px] overflow-hidden rounded-t-[96px] rounded-b-2xl bg-slate-100">
+              <Image
+                src="https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=800&q=80"
+                alt="Smiling patient portrait"
+                fill
+                className="object-cover object-top grayscale"
+                sizes="(max-width: 768px) 50vw, 25vw"
+              />
+            </div>
+
+            {/* Bottom Soft Lilac Vitals Card */}
+            <div className="flex min-h-[195px] flex-col justify-between rounded-2xl bg-[#E9D5FF] p-4 text-slate-900">
+              <div className="flex items-start justify-between gap-2">
+                <p className="tabular-nums text-xl font-semibold tracking-tight">
+                  72{" "}
+                  <span className="text-xs font-normal text-slate-700">bpm</span>
+                </p>
+                <span className="rounded-md bg-[#FBBF77] px-2 py-0.5 text-[10px] font-semibold text-slate-950">
+                  In Range
+                </span>
+              </div>
+
+              <div className="mx-auto my-2 flex h-20 w-20 items-center justify-center rounded-full border border-dashed border-slate-700/35 bg-white/55">
+                <HeartPulse
+                  className="h-8 w-8 text-[#2E6B4E]"
+                  aria-hidden="true"
                 />
               </div>
-              <figcaption className="flex items-center justify-between gap-4 border-t border-slate-200/80 bg-white px-5 py-4">
-                <div className="space-y-0.5">
-                  <p className="clinical-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
-                    Provenance &amp; Consent By Design
-                  </p>
-                  <p className="text-sm text-slate-700">
-                    Every diagnosis, lab result, and AI explanation tracks its
-                    verified clinical source.
-                  </p>
-                </div>
-                <ShieldCheck className="h-6 w-6 shrink-0 text-emerald-700" />
-              </figcaption>
-            </figure>
+
+              <div className="flex items-center justify-between text-[11px] text-slate-700">
+                <span>Resting pulse</span>
+                <span className="tabular-nums">2 min ago</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Tall Deep-Forest Health Score Card (3 cols) */}
+          <div className="flex min-h-[340px] flex-col justify-between rounded-2xl bg-[#0B2B1E] p-5 text-white sm:min-h-[410px] md:col-span-3">
+            <div className="mx-auto mt-1 relative h-32 w-32 overflow-hidden rounded-full ring-2 ring-white/15">
+              <Image
+                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=700&q=80"
+                alt="Calm adult portrait"
+                fill
+                className="object-cover object-top grayscale"
+                sizes="(max-width: 768px) 100vw, 25vw"
+              />
+            </div>
+
+            <div className="space-y-1.5 pt-8">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-200/90">
+                <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                Care Readiness
+              </p>
+              <p className="tabular-nums text-5xl font-normal tracking-tight text-white">
+                96
+              </p>
+              <p className="text-xs leading-relaxed text-emerald-100/80">
+                Checkups, lab reports, and daily medications are up to date.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Hairline Index of All 6 Role-Based Workspaces */}
+      {/* How It Works — Plain-English Healthcare Explanation */}
       <section
-        id="workspaces"
-        className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
+        id="how-it-works"
+        className="border-y border-slate-200/80 bg-[#FAFBF9] py-20"
       >
-        <div className="max-w-2xl space-y-2">
-          <p className="clinical-mono text-xs font-medium uppercase tracking-[0.14em] text-emerald-800">
-            One Unified Platform
-          </p>
-          <h2 className="font-editorial text-3xl font-medium tracking-tight text-slate-950 sm:text-4xl">
-            Dedicated workspaces for every participant in care
-          </h2>
-          <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-            Architected as a modular monolith on PostgreSQL &amp; Supabase — one
-            authoritative data layer with strict organisational boundaries and
-            multi-role accounts.
-          </p>
-        </div>
-
-        <div className="mt-12 grid border-t border-slate-200/90 sm:grid-cols-2 lg:grid-cols-3">
-          {WORKSPACE_INDEX.map((ws) => {
-            const Icon = ws.icon;
-            return (
-              <Link
-                key={ws.href}
-                href={ws.href}
-                className="group flex flex-col justify-between border-b border-slate-200/90 bg-white/60 p-7 transition-colors hover:bg-white sm:odd:border-r lg:border-r lg:[&:nth-child(3n)]:border-r-0"
-              >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="clinical-mono text-xs font-medium text-slate-400">
-                      {ws.number}
-                    </span>
-                    <Icon className="h-5 w-5 text-emerald-700" />
-                  </div>
-                  <h3 className="text-lg font-semibold tracking-[-0.01em] text-slate-950 group-hover:text-emerald-800 transition-colors">
-                    {ws.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-slate-600">
-                    {ws.description}
-                  </p>
-                </div>
-
-                <span className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
-                  Enter workspace
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Eleehia Own AI & Native + Connect Dual Model */}
-      <section
-        id="eleehia-ai"
-        className="border-t border-slate-200/90 bg-white py-20"
-      >
-        <div className="mx-auto grid max-w-7xl divide-y divide-slate-200/90 border border-slate-200/90 rounded-2xl bg-[#F9FAF8] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          <div className="p-8 sm:p-10 space-y-6">
-            <div className="inline-flex items-center gap-2 clinical-mono text-xs font-semibold uppercase tracking-wider text-teal-800">
-              <Sparkles className="h-4 w-4" />
-              Eleehia Own AI Engine (eleehia-med-v1)
-            </div>
-            <h2 className="font-editorial text-2xl font-medium text-slate-950 sm:text-3xl">
-              Safety-first clinical guidance &amp; document intelligence
-            </h2>
-            <p className="text-sm leading-relaxed text-slate-600">
-              Explains laboratory reports, prescriptions, and medical terms in
-              plain language while enforcing deterministic clinical safety
-              boundaries.
+        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
+          <div className="space-y-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#2E6B4E]">
+              Clarity When It Matters
             </p>
-            <ul className="space-y-3 text-sm text-slate-700">
+            <h2 className="font-editorial text-balance text-3xl font-normal text-slate-950 sm:text-4xl">
+              Understand every lab report and visit note in plain language
+            </h2>
+            <p className="text-pretty text-sm leading-relaxed text-slate-600 sm:text-base">
+              Medical paperwork should not feel confusing. Eleehia explains
+              everyday lab numbers, prescriptions, and symptoms clearly so you
+              walk into every appointment prepared.
+            </p>
+            <ul className="space-y-3 pt-2 text-sm text-slate-700">
               {[
-                "Automatic emergency red-flag detection with Nigerian urgent-care escalation (112 / 767).",
-                "Never impersonates a licensed doctor, never diagnoses definitively, never prescribes.",
-                "AI-extracted summaries are always tagged separately from clinician-verified records.",
-              ].map((point) => (
-                <li key={point} className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-                  <span>{point}</span>
+                "Highlights urgent warning signs immediately and directs you to emergency care.",
+                "Always keeps your doctor's confirmed notes separate from educational guides.",
+                "Helps you write down the right questions before your consultation.",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <CheckCircle2
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#2E6B4E]"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
                 </li>
               ))}
             </ul>
             <div className="pt-2">
               <Link href="/patient/ai-companion">
-                <Button>
-                  Try Eleehia AI Companion
-                  <ArrowRight className="h-4 w-4" />
+                <Button className="bg-[#2E6B4E] hover:bg-[#24553E]">
+                  Try the Health Guide
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </Link>
             </div>
           </div>
 
-          <div id="security" className="p-8 sm:p-10 space-y-6 bg-white rounded-b-2xl lg:rounded-r-2xl lg:rounded-bl-none">
-            <div className="inline-flex items-center gap-2 clinical-mono text-xs font-semibold uppercase tracking-wider text-emerald-800">
-              <Network className="h-4 w-4" />
-              Native Operations + Eleehia Connect
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-8 space-y-5">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#2E6B4E]">
+              <Lock className="h-4 w-4" aria-hidden="true" />
+              Private By Default
             </div>
-            <h2 className="font-editorial text-2xl font-medium text-slate-950 sm:text-3xl">
-              Privacy, consent &amp; optional interoperability by design
-            </h2>
-            <p className="text-sm leading-relaxed text-slate-600">
-              Hospitals, laboratories, and pharmacies can run natively on
-              Eleehia or connect existing HIS/LIS software via HL7 FHIR &amp;
-              REST adapters.
+            <h3 className="font-editorial text-balance text-2xl font-normal text-slate-950">
+              Your records stay yours — wherever you receive care
+            </h3>
+            <p className="text-pretty text-sm leading-relaxed text-slate-600">
+              Whether you visit a specialist hospital in Lagos, a clinic in
+              Abuja, or a neighbourhood pharmacy, nobody sees your medical
+              history unless you say yes.
             </p>
             <ul className="space-y-3 text-sm text-slate-700">
               {[
-                "PostgreSQL Row-Level Security isolates every institution and gates records on explicit patient consent.",
-                "Immutable audit logs record who accessed which clinical record, when, and in what context.",
-                "Patients can grant or revoke clinician, caregiver, lab, and pharmacy access at any time.",
-              ].map((point) => (
-                <li key={point} className="flex items-start gap-2.5">
-                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
-                  <span>{point}</span>
+                "Share your history with a doctor or caregiver in one tap — and remove access anytime.",
+                "See a clear timeline of who viewed your records and when.",
+                "Store children's and elderly parents' health profiles neatly under one roof.",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-2.5">
+                  <ShieldCheck
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#2E6B4E]"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
                 </li>
               ))}
             </ul>
-            <div className="pt-2">
-              <Link href="/hospital">
+            <div className="pt-1">
+              <Link href="/discover">
                 <Button variant="outline">
-                  Explore Hospital Operations
-                  <ArrowRight className="h-4 w-4" />
+                  Browse Verified Hospitals &amp; Doctors
                 </Button>
               </Link>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Care Network Index */}
+      <section
+        id="care-network"
+        className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8"
+      >
+        <div className="max-w-xl space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#2E6B4E]">
+            Built For Every Part of Care
+          </p>
+          <h2 className="font-editorial text-balance text-3xl font-normal text-slate-950 sm:text-4xl">
+            One home for patients and the care teams who serve them
+          </h2>
+        </div>
+
+        <div className="mt-10 grid border-t border-slate-200/90 sm:grid-cols-2 lg:grid-cols-3">
+          {CARE_SPACES.map((space) => {
+            const Icon = space.icon;
+            return (
+              <Link
+                key={space.href}
+                href={space.href}
+                className="group flex flex-col justify-between border-b border-slate-200/90 p-7 transition-colors duration-150 hover:bg-[#FAFBF9] sm:odd:border-r lg:border-r lg:[&:nth-child(3n)]:border-r-0"
+              >
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <span className="tabular-nums text-xs font-medium text-slate-400">
+                      {space.number}
+                    </span>
+                    <Icon
+                      className="h-5 w-5 text-[#2E6B4E]"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <h3 className="text-base font-semibold text-slate-950 group-hover:text-[#2E6B4E] transition-colors duration-150">
+                    {space.title}
+                  </h3>
+                  <p className="text-pretty text-sm leading-relaxed text-slate-600">
+                    {space.description}
+                  </p>
+                </div>
+
+                <span className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2E6B4E]">
+                  Open
+                  <ArrowRight
+                    className="h-3.5 w-3.5 transition-transform duration-150 ease-out group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </section>
     </div>

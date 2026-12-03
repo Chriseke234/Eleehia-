@@ -17,27 +17,27 @@ const PROVENANCE_META: Record<
   }
 > = {
   institution_verified: {
-    label: "Institution Verified",
+    label: "Hospital Confirmed",
     variant: "default",
     Icon: Building2,
   },
   clinician_authored: {
-    label: "Clinician Authored",
+    label: "From Your Doctor",
     variant: "info",
     Icon: ShieldCheck,
   },
   patient_submitted: {
-    label: "Patient Submitted",
+    label: "Added by You",
     variant: "secondary",
     Icon: UserCheck,
   },
   ai_extracted: {
-    label: "AI Extracted (Unverified)",
+    label: "Health Guide Summary",
     variant: "ai",
     Icon: Sparkles,
   },
   external_imported: {
-    label: "Eleehia Connect Import",
+    label: "Linked Clinic Record",
     variant: "warning",
     Icon: Link2,
   },

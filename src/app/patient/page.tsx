@@ -23,133 +23,139 @@ import {
 } from "@/components/ui/card";
 import { ProvenanceBadge } from "@/components/shared/provenance-badge";
 
+/**
+ * Patient Dashboard refined with ibelick/ui-skills (baseline-ui):
+ * - text-balance headings, text-pretty copy, tabular-nums on all metrics & dates.
+ * - Hairline visual rhythm without nested card-in-card clutter.
+ * - 100% plain, human healthcare language (zero technical jargon).
+ */
 export default function PatientDashboardPage() {
   const snapshot = getPatientSnapshot();
   const { patientProfile, appointments, medications, records, consents } =
     snapshot;
 
   return (
-    <div className="space-y-8">
-      {/* Editorial Clinical Identity Header (Calm, High-Contrast, Zero Loud Gradient) */}
-      <section className="rounded-xl border border-slate-200/90 bg-white p-6 sm:p-7">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600">
-              <span className="clinical-mono font-semibold text-emerald-800">
-                {patientProfile.eleehiaHealthId}
+    <div className="space-y-7">
+      {/* Calm Patient Header & Key Summary */}
+      <section className="rounded-xl border border-slate-200/90 bg-white p-6">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+              <span className="tabular-nums font-semibold text-[#2E6B4E]">
+                Health ID: {patientProfile.eleehiaHealthId}
               </span>
-              <span className="text-slate-300">|</span>
+              <span aria-hidden="true">·</span>
               <span>
-                Blood Group:{" "}
-                <strong className="clinical-mono text-slate-900">
+                Blood Group{" "}
+                <strong className="tabular-nums text-slate-900">
                   {patientProfile.bloodGroup}
                 </strong>
               </span>
-              <span className="text-slate-300">|</span>
+              <span aria-hidden="true">·</span>
               <span>
-                Genotype:{" "}
-                <strong className="clinical-mono text-slate-900">
+                Genotype{" "}
+                <strong className="tabular-nums text-slate-900">
                   {patientProfile.genotype}
                 </strong>
               </span>
             </div>
 
-            <h1 className="font-editorial text-3xl font-medium tracking-tight text-slate-950 sm:text-4xl">
+            <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950 sm:text-4xl">
               Good day, {patientProfile.fullName}
             </h1>
-            <p className="max-w-xl text-sm leading-relaxed text-slate-600">
-              Your longitudinal health records, clinician prescriptions, and
-              revocable consent controls — organised in one place.
+            <p className="max-w-lg text-pretty text-sm leading-relaxed text-slate-600">
+              Here is a clear look at your upcoming visits, daily medications,
+              and recent medical reports.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-2.5">
             <Link href="/patient/ai-companion">
-              <Button>
-                <Sparkles className="h-4 w-4" />
-                Ask Eleehia AI
+              <Button className="bg-[#2E6B4E] hover:bg-[#24553E]">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                Ask Health Guide
               </Button>
             </Link>
             <Link href="/patient/appointments">
               <Button variant="outline">
-                <Calendar className="h-4 w-4" />
-                Book Appointment
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+                Book a Visit
               </Button>
             </Link>
           </div>
         </div>
 
-        {/* Hairline Tabular Metrics Strip (Eliminates 4-Box Clutter) */}
-        <div className="mt-7 grid grid-cols-2 divide-y divide-slate-200/80 border-t border-slate-200/80 pt-5 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        {/* Tabular Summary Strip */}
+        <div className="mt-6 grid grid-cols-2 divide-y divide-slate-200/80 border-t border-slate-200/80 pt-5 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           <div className="py-2 sm:py-0 sm:pr-5">
             <p className="flex items-center gap-1.5 text-xs text-slate-500">
-              <FileHeart className="h-3.5 w-3.5 text-emerald-700" />
-              Health Records
+              <FileHeart className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
+              Saved Records
             </p>
-            <p className="clinical-mono mt-1.5 text-2xl font-semibold text-slate-950">
+            <p className="tabular-nums mt-1.5 text-2xl font-semibold text-slate-950">
               {records.length}
             </p>
-            <p className="mt-0.5 text-[11px] text-emerald-800">
-              Provenance tracked
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Lab reports &amp; visit notes
             </p>
           </div>
 
           <div className="py-2 sm:py-0 sm:px-5">
             <p className="flex items-center gap-1.5 text-xs text-slate-500">
-              <Calendar className="h-3.5 w-3.5 text-slate-500" />
+              <Calendar className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               Upcoming Visits
             </p>
-            <p className="clinical-mono mt-1.5 text-2xl font-semibold text-slate-950">
+            <p className="tabular-nums mt-1.5 text-2xl font-semibold text-slate-950">
               {appointments.length}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
+            <p className="tabular-nums mt-0.5 text-[11px] text-slate-500">
               Next: 8 Dec, 10:00 AM
             </p>
           </div>
 
           <div className="py-2 sm:py-0 sm:px-5">
             <p className="flex items-center gap-1.5 text-xs text-slate-500">
-              <Pill className="h-3.5 w-3.5 text-teal-700" />
-              Active Medications
+              <Pill className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
+              Daily Medications
             </p>
-            <p className="clinical-mono mt-1.5 text-2xl font-semibold text-slate-950">
+            <p className="tabular-nums mt-1.5 text-2xl font-semibold text-slate-950">
               {medications.length}
             </p>
-            <p className="mt-0.5 text-[11px] text-emerald-800">
-              92% avg adherence
+            <p className="tabular-nums mt-0.5 text-[11px] text-[#2E6B4E]">
+              92% taken on time
             </p>
           </div>
 
           <div className="py-2 sm:py-0 sm:pl-5">
             <p className="flex items-center gap-1.5 text-xs text-slate-500">
-              <ShieldCheck className="h-3.5 w-3.5 text-slate-500" />
-              Active Consents
+              <ShieldCheck className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              Shared Access
             </p>
-            <p className="clinical-mono mt-1.5 text-2xl font-semibold text-slate-950">
+            <p className="tabular-nums mt-1.5 text-2xl font-semibold text-slate-950">
               {consents.filter((c) => c.isActive).length}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              Revocable anytime
+              Change anytime
             </p>
           </div>
         </div>
       </section>
 
-      {/* Main Two-Column Grid */}
+      {/* Main Two-Column Content */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Recent Longitudinal Records — Clean Hairline Rows (Zero Card-in-Card) */}
+        {/* Recent Records */}
         <Card className="lg:col-span-7">
           <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-slate-100">
             <div>
               <CardTitle>Recent Health Records</CardTitle>
               <CardDescription>
-                Verified institutional results and self-reported entries
+                Results from your hospitals, labs, and personal notes
               </CardDescription>
             </div>
             <Link href="/patient/records">
               <Button variant="ghost" size="sm">
-                View all
-                <ArrowRight className="h-3.5 w-3.5" />
+                See all
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             </Link>
           </CardHeader>
@@ -162,13 +168,13 @@ export default function PatientDashboardPage() {
                   </p>
                   <ProvenanceBadge provenance={rec.provenance} />
                 </div>
-                <p className="text-xs leading-relaxed text-slate-600">
+                <p className="text-pretty text-xs leading-relaxed text-slate-600">
                   {rec.summary}
                 </p>
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
                   <span>{rec.authorName}</span>
                   {rec.sourceInstitution && <span>· {rec.sourceInstitution}</span>}
-                  <span className="clinical-mono">
+                  <span className="tabular-nums">
                     · {formatClinicalDate(rec.recordedAt)}
                   </span>
                 </div>
@@ -177,13 +183,13 @@ export default function PatientDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Right Column: Appointments & Care Shortcuts */}
+        {/* Appointments & Quick Care Shortcuts */}
         <div className="space-y-6 lg:col-span-5">
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-slate-100">
               <div>
-                <CardTitle>Upcoming Appointments</CardTitle>
-                <CardDescription>Confirmed &amp; scheduled visits</CardDescription>
+                <CardTitle>Upcoming Visits</CardTitle>
+                <CardDescription>Your next scheduled appointments</CardDescription>
               </div>
               <Link href="/patient/appointments">
                 <Button variant="ghost" size="sm">
@@ -202,10 +208,10 @@ export default function PatientDashboardPage() {
                       {apt.status}
                     </Badge>
                   </div>
-                  <p className="text-xs font-medium text-emerald-800">
+                  <p className="text-xs font-medium text-[#2E6B4E]">
                     {apt.specialty}
                   </p>
-                  <p className="clinical-mono pt-1 text-xs text-slate-600">
+                  <p className="tabular-nums pt-1 text-xs text-slate-600">
                     {formatClinicalDate(apt.scheduledStart, true)} ·{" "}
                     {apt.location}
                   </p>
@@ -218,49 +224,64 @@ export default function PatientDashboardPage() {
             <CardContent className="divide-y divide-slate-200/80 p-0">
               <Link
                 href="/patient/documents"
-                className="flex items-center justify-between p-4 hover:bg-slate-50/80 transition-colors"
+                className="flex items-center justify-between p-4 transition-colors duration-150 hover:bg-slate-50/80"
               >
                 <div className="flex items-center gap-3">
-                  <FileText className="h-4 w-4 text-emerald-700 shrink-0" />
+                  <FileText
+                    className="h-4 w-4 text-[#2E6B4E] shrink-0"
+                    aria-hidden="true"
+                  />
                   <div>
                     <p className="text-sm font-semibold text-slate-950">
-                      Medical Document Reader
+                      Medical Report Reader
                     </p>
                     <p className="text-xs text-slate-500">
-                      Explain lab reports &amp; prescriptions with Eleehia AI
+                      Read lab results and prescriptions in plain English
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-slate-400" />
+                <ArrowRight
+                  className="h-4 w-4 text-slate-400"
+                  aria-hidden="true"
+                />
               </Link>
 
               <Link
                 href="/patient/family"
-                className="flex items-center justify-between p-4 hover:bg-slate-50/80 transition-colors"
+                className="flex items-center justify-between p-4 transition-colors duration-150 hover:bg-slate-50/80"
               >
                 <div className="flex items-center gap-3">
-                  <Users className="h-4 w-4 text-teal-700 shrink-0" />
+                  <Users
+                    className="h-4 w-4 text-[#2E6B4E] shrink-0"
+                    aria-hidden="true"
+                  />
                   <div>
                     <p className="text-sm font-semibold text-slate-950">
-                      Family &amp; Dependant Care
+                      Family Care
                     </p>
                     <p className="text-xs text-slate-500">
-                      2 linked family profiles with caregiver access
+                      2 family profiles connected to your account
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-slate-400" />
+                <ArrowRight
+                  className="h-4 w-4 text-slate-400"
+                  aria-hidden="true"
+                />
               </Link>
 
               <Link
                 href="/patient/maternal"
-                className="flex items-center justify-between p-4 hover:bg-slate-50/80 transition-colors"
+                className="flex items-center justify-between p-4 transition-colors duration-150 hover:bg-slate-50/80"
               >
                 <div className="flex items-center gap-3">
-                  <Baby className="h-4 w-4 text-emerald-700 shrink-0" />
+                  <Baby
+                    className="h-4 w-4 text-[#2E6B4E] shrink-0"
+                    aria-hidden="true"
+                  />
                   <div>
                     <p className="text-sm font-semibold text-slate-950">
-                      Maternal Health · Week{" "}
+                      Maternal Care · Week{" "}
                       {snapshot.maternalProfile.gestationalWeeks}
                     </p>
                     <p className="text-xs text-slate-500">
@@ -269,7 +290,10 @@ export default function PatientDashboardPage() {
                     </p>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-slate-400" />
+                <ArrowRight
+                  className="h-4 w-4 text-slate-400"
+                  aria-hidden="true"
+                />
               </Link>
             </CardContent>
           </Card>

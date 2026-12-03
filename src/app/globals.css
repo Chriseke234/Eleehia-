@@ -7,14 +7,14 @@
 }
 
 :root {
-  --eleehia-canvas: #f9faf8;
+  --eleehia-canvas: #fafbf9;
   --eleehia-surface: #ffffff;
   --eleehia-hairline: #e5e7eb;
   --eleehia-ink: #0f172a;
   --eleehia-muted: #475569;
-  --eleehia-primary: #047857;
-  --eleehia-primary-hover: #065f46;
-  --eleehia-accent: #0f766e;
+  --eleehia-forest: #2e6b4e;
+  --eleehia-forest-hover: #24553e;
+  --eleehia-deep: #0b2b1e;
 }
 
 html {
@@ -31,10 +31,21 @@ body {
 
 .font-editorial {
   font-family: var(--font-editorial), Georgia, serif;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .clinical-mono {
   font-family: var(--font-clinical-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

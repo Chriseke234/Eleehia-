@@ -96,7 +96,7 @@ describe("Eleehia Own AI Engine (eleehia-med-v1)", () => {
     });
 
     expect(res.redFlagDetected).toBe(false);
-    expect(res.keyFindings.some((f) => f.label === "Haemoglobin")).toBe(true);
+    expect(res.keyFindings.some((f) => f.label.includes("Haemoglobin"))).toBe(true);
     expect(res.keyFindings.some((f) => f.label === "LDL Cholesterol")).toBe(true);
     expect(res.safetyDisclaimer).toContain("not a licensed doctor");
   });

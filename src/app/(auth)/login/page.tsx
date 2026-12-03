@@ -103,17 +103,17 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <div className="mt-5 rounded-xl border border-emerald-200/70 bg-emerald-50/70 p-3.5 text-xs text-emerald-900">
-          <p className="font-semibold">Exploring locally before connecting Supabase?</p>
-          <p className="mt-1 text-emerald-800">
-            Jump straight into the synthetic preview workspaces to test all six
-            roles and Eleehia AI.
+        <div className="mt-5 rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3.5 text-xs text-emerald-950">
+          <p className="font-semibold">Want to look around first?</p>
+          <p className="mt-1 text-emerald-900/90">
+            Explore a sample health profile to see how records, visits, and
+            medication reminders work.
           </p>
           <Link
             href="/patient"
-            className="mt-2 inline-flex items-center gap-1 font-semibold text-emerald-700 underline underline-offset-4"
+            className="mt-2 inline-flex items-center gap-1 font-semibold text-[#2E6B4E] underline underline-offset-4"
           >
-            Enter Patient Workspace Preview
+            Open Sample Health Profile
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>

@@ -57,7 +57,7 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakarta.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen font-sans antialiased bg-[#F9FAF8] text-slate-900 selection:bg-emerald-100 selection:text-emerald-950">
+      <body className="min-h-dvh font-sans antialiased bg-[#FAFBF9] text-slate-900 selection:bg-emerald-100 selection:text-emerald-950">
         <PwaRegister />
         {children}
       </body>

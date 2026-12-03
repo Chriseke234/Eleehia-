@@ -72,12 +72,11 @@ export function ConsentManager({
 
       <Card className="border-emerald-200/70 bg-emerald-50/40">
         <CardContent className="p-4 flex items-start gap-3 text-xs text-emerald-950">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
-          <p>
-            <strong>Zero Implicit Access:</strong> Belonging to a hospital or
-            being an Eleehia platform administrator never grants automatic
-            access to your clinical records. Every authorised read is recorded
-            in <code>audit_logs</code>.
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2E6B4E]" aria-hidden="true" />
+          <p className="text-pretty">
+            <strong>Your Privacy Comes First:</strong> Nobody — not even hospital
+            staff or Eleehia support — can open your medical records unless you
+            have approved them. Every view is recorded in your access history.
           </p>
         </CardContent>
       </Card>
