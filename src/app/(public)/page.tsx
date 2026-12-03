@@ -4,16 +4,15 @@ import {
   Activity,
   ArrowRight,
   Building2,
-  CheckCircle2,
   FileHeart,
   FlaskConical,
   HeartPulse,
-  Lock,
   Pill,
   ShieldCheck,
   Stethoscope,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ClarityPrivacySection } from "@/components/home/clarity-privacy-section";
 import {
   AnimatedHealthScore,
   BentoCardMotion,
@@ -251,90 +250,8 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* How It Works — Scroll-Revealed Two-Column Section */}
-        <section
-          id="how-it-works"
-          className="border-y border-slate-200/80 bg-[#FAFBF9] py-20"
-        >
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
-            <ScrollReveal delay={0} className="space-y-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#2E6B4E]">
-                Clarity When It Matters
-              </p>
-              <h2 className="font-editorial text-balance text-3xl font-normal text-slate-950 sm:text-4xl">
-                Understand every lab report and visit note in plain language
-              </h2>
-              <p className="text-pretty text-sm leading-relaxed text-slate-600 sm:text-base">
-                Medical paperwork should not feel confusing. Eleehia explains
-                everyday lab numbers, prescriptions, and symptoms clearly so you
-                walk into every appointment prepared.
-              </p>
-              <ul className="space-y-3 pt-2 text-sm text-slate-700">
-                {[
-                  "Highlights urgent warning signs immediately and directs you to emergency care.",
-                  "Always keeps your doctor's confirmed notes separate from educational guides.",
-                  "Helps you write down the right questions before your consultation.",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2.5">
-                    <CheckCircle2
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#2E6B4E]"
-                      aria-hidden="true"
-                    />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="pt-2">
-                <Link href="/patient/ai-companion">
-                  <Button className="bg-[#2E6B4E] hover:bg-[#24553E]">
-                    Try the Health Guide
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </Link>
-              </div>
-            </ScrollReveal>
-
-            <ScrollReveal
-              delay={0.08}
-              className="rounded-2xl border border-slate-200/90 bg-white p-8 space-y-5"
-            >
-              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#2E6B4E]">
-                <Lock className="h-4 w-4" aria-hidden="true" />
-                Private By Default
-              </div>
-              <h3 className="font-editorial text-balance text-2xl font-normal text-slate-950">
-                Your records stay yours — wherever you receive care
-              </h3>
-              <p className="text-pretty text-sm leading-relaxed text-slate-600">
-                Whether you visit a specialist hospital in Lagos, a clinic in
-                Abuja, or a neighbourhood pharmacy, nobody sees your medical
-                history unless you say yes.
-              </p>
-              <ul className="space-y-3 text-sm text-slate-700">
-                {[
-                  "Share your history with a doctor or caregiver in one tap — and remove access anytime.",
-                  "See a clear timeline of who viewed your records and when.",
-                  "Store children's and elderly parents' health profiles neatly under one roof.",
-                ].map((item) => (
-                  <li key={item} className="flex items-start gap-2.5">
-                    <ShieldCheck
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#2E6B4E]"
-                      aria-hidden="true"
-                    />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="pt-1">
-                <Link href="/discover">
-                  <Button variant="outline">
-                    Browse Verified Hospitals &amp; Doctors
-                  </Button>
-                </Link>
-              </div>
-            </ScrollReveal>
-          </div>
-        </section>
+        {/* Upgraded Full-Bleed Background Clarity & Privacy Section */}
+        <ClarityPrivacySection />
 
         {/* Care Network Index — Staggered Scroll Reveal */}
         <section
