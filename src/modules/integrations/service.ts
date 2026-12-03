@@ -1,16 +1,8 @@
 import { z } from "zod";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthenticatedActor } from "@/types/domain";
 import { canAccessWorkspace } from "@/lib/security/rbac";
 import { recordAuditEvent } from "@/lib/security/audit";
-
-/**
- * Eleehia Connect — Optional Healthcare System Integration Module (Phase 5)
- * Architecture Spec Section 11:
- * External system -> Secure integration adapter -> Auth & permission validation
- * -> Data mapping & validation -> Eleehia domain services -> Authorised UX.
- *
- * Maintains an explicit capability matrix per connected institution.
- */
 
 export type IntegrationProtocol =
   | "hl7_fhir"
@@ -56,51 +48,52 @@ export interface ConnectSyncResult {
   message: string;
 }
 
-export function getConnectIntegrations(): ConnectIntegrationItem[] {
-  return [
-    {
-      id: "int-lagoon-fhir",
-      organisationName: "Lagoon Crest Specialist Hospital",
-      systemName: "HeliumHIS Enterprise (FHIR R4)",
-      protocol: "hl7_fhir",
-      status: "active",
+export async function getConnectIntegrations(): Promise<ConnectIntegrationItem[]> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return [];
+
+  const { data } = await supabase
+    .from("integrations")
+    .select("id, system_name, protocol, status, capability_matrix, last_synced_at, last_error, organisations(name)")
+    .order("created_at", { ascending: false });
+
+  return (data ?? []).map((row) => {
+    const orgRel = row.organisations as
+      | { name?: string }
+      | Array<{ name?: string }>
+      | null;
+    const orgName = Array.isArray(orgRel)
+      ? orgRel[0]?.name ?? "Connected Facility"
+      : orgRel?.name ?? "Connected Facility";
+    const caps = (row.capability_matrix as Record<string, boolean>) ?? {};
+    return {
+      id: row.id as string,
+      organisationName: orgName,
+      systemName: row.system_name as string,
+      protocol: row.protocol as IntegrationProtocol,
+      status: row.status as ConnectIntegrationItem["status"],
       credentialsEncrypted: true,
       capabilities: {
-        patient_matching: true,
-        appointments: true,
-        lab_results: true,
-        prescriptions: true,
+        patient_matching: Boolean(caps.patient_matching),
+        appointments: Boolean(caps.appointments),
+        lab_results: Boolean(caps.lab_results),
+        prescriptions: Boolean(caps.prescriptions),
       },
-      lastSyncedAt: "2026-12-03T13:30:00Z",
-      lastError: null,
-    },
-    {
-      id: "int-lancet-lis",
-      organisationName: "Clina-Lancet Diagnostics Ikeja",
-      systemName: "MedLab LIS Connector",
-      protocol: "rest_api",
-      status: "active",
-      credentialsEncrypted: true,
-      capabilities: {
-        patient_matching: true,
-        appointments: false,
-        lab_results: true,
-        prescriptions: false,
-      },
-      lastSyncedAt: "2026-12-03T13:10:00Z",
-      lastError: null,
-    },
-  ];
+      lastSyncedAt: (row.last_synced_at as string) || new Date().toISOString(),
+      lastError: (row.last_error as string | null) ?? null,
+    };
+  });
 }
 
 export async function runEleehiaConnectSync(params: {
   actor: AuthenticatedActor;
   input: z.infer<typeof triggerSyncSchema>;
+  availableIntegrations?: ConnectIntegrationItem[];
 }): Promise<
   | { ok: true; sync: ConnectSyncResult }
   | { ok: false; error: string; status: number }
 > {
-  const { actor, input } = params;
+  const { actor, input, availableIntegrations } = params;
 
   const allowed =
     canAccessWorkspace(actor.roles, "admin") ||
@@ -108,14 +101,13 @@ export async function runEleehiaConnectSync(params: {
   if (!allowed) {
     return {
       ok: false,
-      error: "Forbidden: Hospital or Platform Administrator role required to trigger Eleehia Connect sync.",
+      error: "Forbidden: Hospital or Platform Administrator role required to trigger sync.",
       status: 403,
     };
   }
 
-  const target = getConnectIntegrations().find(
-    (item) => item.id === input.integrationId
-  );
+  const list = availableIntegrations ?? (await getConnectIntegrations());
+  const target = list.find((item) => item.id === input.integrationId);
   if (!target) {
     return { ok: false, error: "Integration connection not found.", status: 404 };
   }
@@ -148,10 +140,10 @@ export async function runEleehiaConnectSync(params: {
       integrationId: target.id,
       capability: input.capability,
       protocol: target.protocol,
-      recordsMapped: 12,
+      recordsMapped: 0,
       status: "success",
       syncedAt,
-      message: `Synchronised 12 validated ${input.capability.replace("_", " ")} records via ${target.protocol.toUpperCase()}.`,
+      message: `Synchronised ${input.capability.replace("_", " ")} cleanly.`,
     },
   };
 }

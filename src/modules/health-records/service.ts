@@ -1,18 +1,20 @@
 import { z } from "zod";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
+  AuthenticatedActor,
   FamilyMemberProfile,
   HealthRecordItem,
   PatientAppointment,
   PatientConsentItem,
   PatientMedication,
+  RecordProvenance,
+  VerificationStatus,
 } from "@/types/domain";
 
 /**
- * Patient & Personal Health Records (PHR) Domain Module.
- * Architecture Spec Section 8:
- * - Retains record provenance (patient_submitted, ai_extracted, clinician_authored,
- *   institution_verified, external_imported).
- * - Enforces Zod validation on all mutations.
+ * Live Patient & Personal Health Records (PHR) Module backed by Supabase.
+ * Zero fictional patient records — queries only the authenticated user's
+ * live PostgreSQL rows protected by Row-Level Security.
  */
 
 export const createSelfRecordSchema = z.object({
@@ -61,10 +63,10 @@ export interface PatientSnapshot {
     riskLevel: "routine" | "elevated" | "high";
     primaryHospital: string;
     primaryClinician: string;
-    nextAntenatalVisit: string;
+    nextAntenatalVisit: string | null;
     completedMilestones: string[];
     upcomingChecks: string[];
-  };
+  } | null;
   documents: Array<{
     id: string;
     title: string;
@@ -78,236 +80,221 @@ export interface PatientSnapshot {
   }>;
 }
 
-export function getPatientSnapshot(): PatientSnapshot {
+export async function getPatientSnapshot(
+  actor: AuthenticatedActor
+): Promise<PatientSnapshot> {
+  const fallbackProfile = {
+    id: actor.userId,
+    eleehiaHealthId: "Pending setup",
+    fullName: actor.fullName,
+    bloodGroup: "Not set",
+    genotype: "Not set",
+    city: "",
+    state: "",
+    emergencyContact: "Not set",
+  };
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return {
+      patientProfile: fallbackProfile,
+      records: [],
+      medications: [],
+      appointments: [],
+      consents: [],
+      familyMembers: [],
+      maternalProfile: null,
+      documents: [],
+    };
+  }
+
+  const { data: patientRow } = await supabase
+    .from("patients")
+    .select("*")
+    .eq("user_id", actor.userId)
+    .maybeSingle();
+
+  if (!patientRow) {
+    return {
+      patientProfile: fallbackProfile,
+      records: [],
+      medications: [],
+      appointments: [],
+      consents: [],
+      familyMembers: [],
+      maternalProfile: null,
+      documents: [],
+    };
+  }
+
+  const patientId = patientRow.id as string;
+
+  const [
+    { data: recordRows },
+    { data: medRows },
+    { data: aptRows },
+    { data: consentRows },
+    { data: caregiverRows },
+    { data: maternalRow },
+    { data: docRows },
+  ] = await Promise.all([
+    supabase
+      .from("health_records")
+      .select("*")
+      .eq("patient_id", patientId)
+      .order("recorded_at", { ascending: false }),
+    supabase
+      .from("medications")
+      .select("*")
+      .eq("patient_id", patientId)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("appointments")
+      .select("*")
+      .eq("patient_id", patientId)
+      .order("scheduled_start", { ascending: true }),
+    supabase
+      .from("patient_consents")
+      .select("*")
+      .eq("patient_id", patientId)
+      .order("granted_at", { ascending: false }),
+    supabase
+      .from("caregiver_relationships")
+      .select("*, patients(full_name, blood_group, genotype, eleehia_health_id)")
+      .eq("caregiver_user_id", actor.userId)
+      .is("revoked_at", null),
+    supabase
+      .from("maternal_profiles")
+      .select("*")
+      .eq("patient_id", patientId)
+      .eq("is_active", true)
+      .maybeSingle(),
+    supabase
+      .from("medical_documents")
+      .select("*")
+      .eq("patient_id", patientId)
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const records: HealthRecordItem[] = (recordRows ?? []).map((r) => ({
+    id: r.id as string,
+    patientId,
+    category: r.category as HealthRecordItem["category"],
+    title: r.title as string,
+    summary: r.summary as string,
+    provenance: r.provenance as RecordProvenance,
+    verificationStatus: r.verification_status as VerificationStatus,
+    sourceInstitution: null,
+    authorName:
+      r.provenance === "patient_submitted"
+        ? `${actor.fullName} (Added by you)`
+        : "Verified Care Team",
+    recordedAt: r.recorded_at as string,
+    structuredData: (r.structured_data as Record<string, string | number | boolean>) ?? undefined,
+  }));
+
+  const medications: PatientMedication[] = (medRows ?? []).map((m) => ({
+    id: m.id as string,
+    name: m.name as string,
+    dosage: m.dosage as string,
+    frequency: m.frequency as string,
+    route: (m.route as string) || "Oral",
+    instructions: (m.instructions as string) || "Follow your prescription instructions.",
+    prescribedBy: "Your Doctor",
+    institution: "Eleehia Care",
+    provenance: (m.provenance as RecordProvenance) || "clinician_authored",
+    nextReminder: "Daily schedule",
+    adherencePercent: 100,
+    isActive: Boolean(m.is_active),
+  }));
+
+  const appointments: PatientAppointment[] = (aptRows ?? []).map((a) => ({
+    id: a.id as string,
+    doctorName: "Assigned Clinician",
+    specialty: "Consultation",
+    hospitalName: "Verified Facility",
+    location: a.appointment_type === "telehealth" ? "Video Visit" : "In-Person Visit",
+    appointmentType: a.appointment_type as PatientAppointment["appointmentType"],
+    scheduledStart: a.scheduled_start as string,
+    scheduledEnd: a.scheduled_end as string,
+    status: a.status as PatientAppointment["status"],
+    reason: a.reason as string,
+  }));
+
+  const consents: PatientConsentItem[] = (consentRows ?? []).map((c) => ({
+    id: c.id as string,
+    granteeName: c.purpose as string,
+    granteeType: c.grantee_organisation_id ? "hospital" : "professional",
+    scope: c.scope as PatientConsentItem["scope"],
+    purpose: c.purpose as string,
+    grantedAt: c.granted_at as string,
+    expiresAt: (c.expires_at as string | null) ?? null,
+    isActive: !c.revoked_at,
+  }));
+
+  const familyMembers: FamilyMemberProfile[] = (caregiverRows ?? []).map((f) => {
+    const pRel = f.patients as
+      | { full_name?: string; blood_group?: string; genotype?: string; eleehia_health_id?: string }
+      | Array<{ full_name?: string; blood_group?: string; genotype?: string; eleehia_health_id?: string }>
+      | null;
+    const pat = Array.isArray(pRel) ? pRel[0] : pRel;
+    return {
+      id: f.id as string,
+      fullName: pat?.full_name || "Family Member",
+      relationship: f.relationship as string,
+      ageLabel: "Linked profile",
+      bloodGroup: pat?.blood_group || "Not set",
+      genotype: pat?.genotype || "Not set",
+      eleehiaHealthId: pat?.eleehia_health_id || "Linked",
+      canViewRecords: Boolean(f.can_view_records),
+      canManageAppointments: Boolean(f.can_manage_appointments),
+    };
+  });
+
+  const documents = (docRows ?? []).map((d) => ({
+    id: d.id as string,
+    title: d.title as string,
+    documentType: (d.document_type as string).replace(/_/g, " "),
+    sourceInstitution: "Uploaded to Eleehia",
+    uploadedAt: d.created_at as string,
+    fileSizeLabel: `${Math.max(1, Math.round(Number(d.file_size_bytes || 0) / 1024))} KB`,
+    provenance: (d.provenance as RecordProvenance) || "patient_submitted",
+    aiSummaryAvailable: Boolean(d.ai_summary),
+    rawSampleText: (d.ai_summary as string) || "",
+  }));
+
   return {
     patientProfile: {
-      id: "pat-001",
-      eleehiaHealthId: "ELH-NG-849201",
-      fullName: "Amara Okafor",
-      bloodGroup: "O+",
-      genotype: "AA",
-      city: "Lekki",
-      state: "Lagos",
-      emergencyContact: "Chinedu Okafor (Spouse) — +234 803 555 0194",
+      id: patientId,
+      eleehiaHealthId: (patientRow.eleehia_health_id as string) || "Pending",
+      fullName: (patientRow.full_name as string) || actor.fullName,
+      bloodGroup: (patientRow.blood_group as string) || "Not set",
+      genotype: (patientRow.genotype as string) || "Not set",
+      city: (patientRow.city as string) || "",
+      state: (patientRow.state as string) || "",
+      emergencyContact: patientRow.emergency_contact_name
+        ? `${patientRow.emergency_contact_name} — ${patientRow.emergency_contact_phone ?? ""}`
+        : "Not set",
     },
-    records: [
-      {
-        id: "rec-001",
-        patientId: "pat-001",
-        category: "lab_result",
-        title: "Full Blood Count & Fasting Lipid Profile",
-        summary:
-          "Haemoglobin 12.6 g/dL (within reference range). Fasting glucose 92 mg/dL (normal). LDL cholesterol mildly elevated at 134 mg/dL; lifestyle review recommended.",
-        provenance: "institution_verified",
-        verificationStatus: "verified",
-        sourceInstitution: "Clina-Lancet Diagnostics Ikeja",
-        authorName: "MLS. Funke Balogun (MLSCN)",
-        recordedAt: "2026-11-24T09:15:00Z",
-        structuredData: {
-          "Haemoglobin": "12.6 g/dL",
-          "Fasting Glucose": "92 mg/dL",
-          "LDL Cholesterol": "134 mg/dL",
-          "Malaria RDT": "Negative",
-        },
-      },
-      {
-        id: "rec-002",
-        patientId: "pat-001",
-        category: "consultation",
-        title: "Cardiology & Blood Pressure Follow-Up",
-        summary:
-          "BP 126/80 mmHg. Well controlled on current regimen. Continue daily home monitoring and follow up in 6 weeks.",
-        provenance: "clinician_authored",
-        verificationStatus: "verified",
-        sourceInstitution: "Lagoon Crest Specialist Hospital",
-        authorName: "Dr. Chidi Nwosu",
-        recordedAt: "2026-11-18T11:30:00Z",
-      },
-      {
-        id: "rec-003",
-        patientId: "pat-001",
-        category: "allergy",
-        title: "Penicillin (Amoxicillin) Sensitivity",
-        summary:
-          "Reported generalised itchy rash after oral amoxicillin in 2023. Avoid beta-lactam penicillins unless reviewed by specialist.",
-        provenance: "patient_submitted",
-        verificationStatus: "pending",
-        sourceInstitution: null,
-        authorName: "Amara Okafor (Self-reported)",
-        recordedAt: "2026-10-04T14:00:00Z",
-      },
-      {
-        id: "rec-004",
-        patientId: "pat-001",
-        category: "immunisation",
-        title: "Yellow Fever & Tetanus Toxoid Booster",
-        summary:
-          "Completed Yellow Fever international certificate update and routine adult tetanus booster.",
-        provenance: "institution_verified",
-        verificationStatus: "verified",
-        sourceInstitution: "Lagoon Crest Specialist Hospital",
-        authorName: "RN. Grace Eze",
-        recordedAt: "2026-08-12T10:00:00Z",
-      },
-    ],
-    medications: [
-      {
-        id: "med-001",
-        name: "Amlodipine 5mg",
-        dosage: "5 mg tablet",
-        frequency: "Once daily (Morning)",
-        route: "Oral",
-        instructions: "Take at the same time every morning with water.",
-        prescribedBy: "Dr. Chidi Nwosu",
-        institution: "Lagoon Crest Specialist Hospital",
-        provenance: "clinician_authored",
-        nextReminder: "Tomorrow, 08:00 AM",
-        adherencePercent: 94,
-        isActive: true,
-      },
-      {
-        id: "med-002",
-        name: "Folic Acid 5mg + Iron Complex",
-        dosage: "1 capsule",
-        frequency: "Once daily after lunch",
-        route: "Oral",
-        instructions: "Take after meals to minimise stomach discomfort.",
-        prescribedBy: "Dr. Aisha Bello-Garba",
-        institution: "Zankli Federal Medical Annex",
-        provenance: "clinician_authored",
-        nextReminder: "Today, 02:00 PM",
-        adherencePercent: 89,
-        isActive: true,
-      },
-    ],
-    appointments: [
-      {
-        id: "apt-001",
-        doctorName: "Dr. Chidi Nwosu",
-        specialty: "Internal Medicine & Cardiology",
-        hospitalName: "Lagoon Crest Specialist Hospital",
-        location: "Lekki Phase 1, Lagos",
-        appointmentType: "follow_up",
-        scheduledStart: "2026-12-08T10:00:00+01:00",
-        scheduledEnd: "2026-12-08T10:30:00+01:00",
-        status: "confirmed",
-        reason: "Blood pressure & lipid profile review",
-      },
-      {
-        id: "apt-002",
-        doctorName: "Dr. Aisha Bello-Garba",
-        specialty: "Obstetrics & Gynaecology",
-        hospitalName: "Zankli Federal Medical Annex",
-        location: "Telehealth Video Consultation",
-        appointmentType: "antenatal",
-        scheduledStart: "2026-12-14T11:30:00+01:00",
-        scheduledEnd: "2026-12-14T12:00:00+01:00",
-        status: "scheduled",
-        reason: "24-week antenatal check-in & anomaly scan review",
-      },
-    ],
-    consents: [
-      {
-        id: "con-001",
-        granteeName: "Dr. Chidi Nwosu",
-        granteeType: "professional",
-        scope: "full_phr",
-        purpose: "Ongoing cardiology & blood pressure management",
-        grantedAt: "2026-09-10T09:00:00Z",
-        expiresAt: "2027-03-10T09:00:00Z",
-        isActive: true,
-      },
-      {
-        id: "con-002",
-        granteeName: "Clina-Lancet Diagnostics Ikeja",
-        granteeType: "laboratory",
-        scope: "lab_results_only",
-        purpose: "Deliver verified diagnostic lab results into Eleehia PHR",
-        grantedAt: "2026-11-20T08:30:00Z",
-        expiresAt: null,
-        isActive: true,
-      },
-      {
-        id: "con-003",
-        granteeName: "MedPlus Community Pharmacy Yaba",
-        granteeType: "pharmacy",
-        scope: "medications_only",
-        purpose: "Verify active prescriptions for monthly dispensing",
-        grantedAt: "2026-11-01T12:00:00Z",
-        expiresAt: "2027-01-31T12:00:00Z",
-        isActive: true,
-      },
-    ],
-    familyMembers: [
-      {
-        id: "fam-001",
-        fullName: "Kamsi Okafor",
-        relationship: "Daughter (Dependant)",
-        ageLabel: "6 years",
-        bloodGroup: "O+",
-        genotype: "AA",
-        eleehiaHealthId: "ELH-NG-849208",
-        upcomingAppointment: "Paediatric dental & vision check — Dec 19",
-        canViewRecords: true,
-        canManageAppointments: true,
-      },
-      {
-        id: "fam-002",
-        fullName: "Chief Nnamdi Okafor",
-        relationship: "Father (Caregiver Access)",
-        ageLabel: "68 years",
-        bloodGroup: "A+",
-        genotype: "AS",
-        eleehiaHealthId: "ELH-NG-712044",
-        upcomingAppointment: "HbA1c quarterly review — Dec 22",
-        canViewRecords: true,
-        canManageAppointments: true,
-      },
-    ],
-    maternalProfile: {
-      active: true,
-      gestationalWeeks: 24,
-      estimatedDueDate: "2027-03-26",
-      riskLevel: "routine",
-      primaryHospital: "Zankli Federal Medical Annex",
-      primaryClinician: "Dr. Aisha Bello-Garba",
-      nextAntenatalVisit: "2026-12-14T11:30:00+01:00",
-      completedMilestones: [
-        "Booking bloods & genotype confirmation",
-        "First-trimester dating scan (12 weeks)",
-        "Second-trimester anomaly scan (20 weeks)",
-      ],
-      upcomingChecks: [
-        "Oral Glucose Tolerance Test (24–28 weeks)",
-        "Tetanus-Diphtheria antenatal booster",
-        "Third-trimester growth scan (32 weeks)",
-      ],
-    },
-    documents: [
-      {
-        id: "doc-rec-001",
-        title: "Clina-Lancet Full Blood Count & Lipid Panel.pdf",
-        documentType: "Lab Report",
-        sourceInstitution: "Clina-Lancet Diagnostics Ikeja",
-        uploadedAt: "2026-11-24T09:20:00Z",
-        fileSizeLabel: "420 KB",
-        provenance: "institution_verified",
-        aiSummaryAvailable: true,
-        rawSampleText:
-          "Haemoglobin: 12.6 g/dL (Ref: 11.5 - 15.5)\nFasting Blood Glucose: 92 mg/dL (Ref: 70 - 99)\nHbA1c: 5.4% (Ref: < 5.7%)\nLDL Cholesterol: 134 mg/dL (Ref: < 100 optimal)\nBlood Pressure: 126/80 mmHg\nMalaria RDT: Negative",
-      },
-      {
-        id: "doc-rec-002",
-        title: "Lagoon Crest Cardiology Prescription_Nov2026.pdf",
-        documentType: "Prescription",
-        sourceInstitution: "Lagoon Crest Specialist Hospital",
-        uploadedAt: "2026-11-18T12:05:00Z",
-        fileSizeLabel: "185 KB",
-        provenance: "clinician_authored",
-        aiSummaryAvailable: true,
-        rawSampleText:
-          "Rx: Amlodipine 5mg OD x 60 days. Take once daily in the morning. Review BP log at next visit.",
-      },
-    ],
+    records,
+    medications,
+    appointments,
+    consents,
+    familyMembers,
+    maternalProfile: maternalRow
+      ? {
+          active: true,
+          gestationalWeeks: (maternalRow.gestational_weeks as number) || 0,
+          estimatedDueDate: (maternalRow.estimated_due_date as string) || "",
+          riskLevel: (maternalRow.risk_level as "routine" | "elevated" | "high") || "routine",
+          primaryHospital: "Your Antenatal Clinic",
+          primaryClinician: "Your Obstetrician",
+          nextAntenatalVisit: (maternalRow.next_antenatal_visit as string | null) ?? null,
+          completedMilestones: [],
+          upcomingChecks: [],
+        }
+      : null,
+    documents,
   };
 }

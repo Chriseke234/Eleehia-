@@ -41,6 +41,11 @@ export function AppointmentsManager({
     setSubmitting(true);
 
     const selectedDoctor = doctors.find((d) => d.id === doctorId) ?? doctors[0];
+    if (!selectedDoctor) {
+      setError("No verified doctors are available to book yet.");
+      setSubmitting(false);
+      return;
+    }
     try {
       const res = await fetch("/api/patient/appointments", {
         method: "POST",

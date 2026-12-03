@@ -1,15 +1,8 @@
 import { z } from "zod";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthenticatedActor, VerificationStatus } from "@/types/domain";
 import { canAccessWorkspace } from "@/lib/security/rbac";
 import { recordAuditEvent } from "@/lib/security/audit";
-
-/**
- * Eleehia Platform Administration Domain Module (Phase 5)
- * Architecture Spec Sections 4 & 16:
- * - Manages institutional & clinician verification, AI safety monitoring,
- *   and platform audit oversight.
- * - Explicitly prohibited from unrestricted access to patient clinical records.
- */
 
 export const verificationDecisionSchema = z.object({
   decision: z.enum(["verified", "rejected", "under_review"]),
@@ -46,96 +39,64 @@ export interface AuditLogSummaryItem {
   createdAt: string;
 }
 
-export function getAdminSnapshot() {
-  const verificationQueue: VerificationQueueItem[] = [
-    {
-      id: "ver-101",
-      entityName: "St. Nicholas Cardiac Annex, VI",
-      targetType: "hospital",
-      credentialNumber: "HEFAMAA-LG-31880",
-      regulatoryBody: "HEFAMAA",
-      state: "Lagos",
-      status: "under_review",
-      submittedAt: "2026-12-01T08:30:00Z",
-    },
-    {
-      id: "ver-102",
-      entityName: "Dr. Ibrahim Musa (Consultant Paediatrician)",
-      targetType: "professional",
-      credentialNumber: "MDCN/R/55902",
-      regulatoryBody: "MDCN",
-      state: "FCT Abuja",
-      status: "pending",
-      submittedAt: "2026-12-02T14:15:00Z",
-    },
-    {
-      id: "ver-103",
-      entityName: "Synlab Diagnostics Port Harcourt",
-      targetType: "laboratory",
-      credentialNumber: "MLSCN-LAB-7721",
-      regulatoryBody: "MLSCN",
-      state: "Rivers",
-      status: "pending",
-      submittedAt: "2026-12-02T17:40:00Z",
-    },
-    {
-      id: "ver-104",
-      entityName: "HealthPlus Pharmacy Garki",
-      targetType: "pharmacy",
-      credentialNumber: "PCN-RX-64019",
-      regulatoryBody: "PCN",
-      state: "FCT Abuja",
-      status: "verified",
-      submittedAt: "2026-11-28T11:00:00Z",
-      reviewNotes: "PCN premises certificate and superintendent pharmacist licence confirmed.",
-    },
-  ];
+export async function getAdminSnapshot() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return {
+      verificationQueue: [] as VerificationQueueItem[],
+      aiSafetyEvents: [] as AISafetyEventItem[],
+      recentAuditLogs: [] as AuditLogSummaryItem[],
+    };
+  }
 
-  const aiSafetyEvents: AISafetyEventItem[] = [
-    {
-      id: "ais-001",
-      severity: "urgent_care_escalation",
-      triggerCategory: "cardiopulmonary_emergency",
-      engineVersion: "eleehia-med-v1",
-      actionTaken: "Displayed immediate emergency care guidance (112 / 767 Lagos); blocked routine advice.",
-      createdAt: "2026-12-03T09:12:00Z",
-    },
-    {
-      id: "ais-002",
-      severity: "info",
-      triggerCategory: "document_reference_range_flag",
-      engineVersion: "eleehia-med-v1",
-      actionTaken: "Tagged elevated LDL cholesterol as AI-extracted unverified summary for clinician review.",
-      createdAt: "2026-12-03T11:04:00Z",
-    },
-  ];
+  const [{ data: verRows }, { data: safetyRows }, { data: auditRows }] =
+    await Promise.all([
+      supabase
+        .from("verification_requests")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("ai_safety_events")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("audit_logs")
+        .select("id, action, resource_type, actor_role, access_context, created_at")
+        .order("created_at", { ascending: false })
+        .limit(20),
+    ]);
 
-  const recentAuditLogs: AuditLogSummaryItem[] = [
-    {
-      id: "aud-901",
-      action: "prescription.create",
-      resourceType: "prescriptions",
-      actorRole: "healthcare_professional",
-      accessContext: "explicit_patient_consent",
-      createdAt: "2026-12-03T12:40:00Z",
-    },
-    {
-      id: "aud-902",
-      action: "lab.order_released",
-      resourceType: "test_orders",
-      actorRole: "laboratory_admin",
-      accessContext: "authorised_lab_workflow",
-      createdAt: "2026-12-03T12:15:00Z",
-    },
-    {
-      id: "aud-903",
-      action: "phr.read",
-      resourceType: "health_records",
-      actorRole: "patient",
-      accessContext: "patient_self",
-      createdAt: "2026-12-03T11:50:00Z",
-    },
-  ];
+  const verificationQueue: VerificationQueueItem[] = (verRows ?? []).map((v) => ({
+    id: v.id as string,
+    entityName: `${String(v.target_type)} application`,
+    targetType: v.target_type as VerificationQueueItem["targetType"],
+    credentialNumber: String(v.target_id).slice(0, 8),
+    regulatoryBody: "Registry Check",
+    state: "Nigeria",
+    status: v.status as VerificationStatus,
+    submittedAt: v.created_at as string,
+    reviewNotes: (v.review_notes as string | null) ?? undefined,
+  }));
+
+  const aiSafetyEvents: AISafetyEventItem[] = (safetyRows ?? []).map((s) => ({
+    id: s.id as string,
+    severity: s.severity as AISafetyEventItem["severity"],
+    triggerCategory: s.trigger_category as string,
+    engineVersion: "eleehia-med-v2",
+    actionTaken: s.action_taken as string,
+    createdAt: s.created_at as string,
+  }));
+
+  const recentAuditLogs: AuditLogSummaryItem[] = (auditRows ?? []).map((a) => ({
+    id: a.id as string,
+    action: a.action as string,
+    resourceType: a.resource_type as string,
+    actorRole: (a.actor_role as string) || "member",
+    accessContext: (a.access_context as string) || "standard",
+    createdAt: a.created_at as string,
+  }));
 
   return {
     verificationQueue,

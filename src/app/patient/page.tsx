@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   ArrowRight,
   Baby,
@@ -10,6 +11,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { getCurrentActor } from "@/modules/identity/service";
 import { getPatientSnapshot } from "@/modules/health-records/service";
 import { formatClinicalDate } from "@/lib/utilities/format";
 import { Badge } from "@/components/ui/badge";
@@ -23,20 +25,20 @@ import {
 } from "@/components/ui/card";
 import { ProvenanceBadge } from "@/components/shared/provenance-badge";
 
-/**
- * Patient Dashboard refined with ibelick/ui-skills (baseline-ui):
- * - text-balance headings, text-pretty copy, tabular-nums on all metrics & dates.
- * - Hairline visual rhythm without nested card-in-card clutter.
- * - 100% plain, human healthcare language (zero technical jargon).
- */
-export default function PatientDashboardPage() {
-  const snapshot = getPatientSnapshot();
+export const dynamic = "force-dynamic";
+
+export default async function PatientDashboardPage() {
+  const actor = await getCurrentActor();
+  if (!actor) redirect("/login");
+
+  const snapshot = await getPatientSnapshot(actor);
   const { patientProfile, appointments, medications, records, consents } =
     snapshot;
 
+  const nextApt = appointments.find((a) => a.status !== "cancelled");
+
   return (
     <div className="space-y-7">
-      {/* Calm Patient Header & Key Summary */}
       <section className="rounded-xl border border-slate-200/90 bg-white p-6">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
           <div className="space-y-2.5">
@@ -85,7 +87,6 @@ export default function PatientDashboardPage() {
           </div>
         </div>
 
-        {/* Tabular Summary Strip */}
         <div className="mt-6 grid grid-cols-2 divide-y divide-slate-200/80 border-t border-slate-200/80 pt-5 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           <div className="py-2 sm:py-0 sm:pr-5">
             <p className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -109,7 +110,7 @@ export default function PatientDashboardPage() {
               {appointments.length}
             </p>
             <p className="tabular-nums mt-0.5 text-[11px] text-slate-500">
-              Next: 8 Dec, 10:00 AM
+              {nextApt ? formatClinicalDate(nextApt.scheduledStart) : "None scheduled"}
             </p>
           </div>
 
@@ -121,8 +122,8 @@ export default function PatientDashboardPage() {
             <p className="tabular-nums mt-1.5 text-2xl font-semibold text-slate-950">
               {medications.length}
             </p>
-            <p className="tabular-nums mt-0.5 text-[11px] text-[#2E6B4E]">
-              92% taken on time
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              {medications.length > 0 ? "Active schedule" : "None active"}
             </p>
           </div>
 
@@ -134,16 +135,12 @@ export default function PatientDashboardPage() {
             <p className="tabular-nums mt-1.5 text-2xl font-semibold text-slate-950">
               {consents.filter((c) => c.isActive).length}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Change anytime
-            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500">Change anytime</p>
           </div>
         </div>
       </section>
 
-      {/* Main Two-Column Content */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Recent Records */}
         <Card className="lg:col-span-7">
           <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-slate-100">
             <div>
@@ -160,30 +157,39 @@ export default function PatientDashboardPage() {
             </Link>
           </CardHeader>
           <CardContent className="divide-y divide-slate-200/80 p-0">
-            {records.slice(0, 3).map((rec) => (
-              <div key={rec.id} className="p-5 sm:px-6 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-slate-950">
-                    {rec.title}
-                  </p>
-                  <ProvenanceBadge provenance={rec.provenance} />
-                </div>
-                <p className="text-pretty text-xs leading-relaxed text-slate-600">
-                  {rec.summary}
-                </p>
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                  <span>{rec.authorName}</span>
-                  {rec.sourceInstitution && <span>· {rec.sourceInstitution}</span>}
-                  <span className="tabular-nums">
-                    · {formatClinicalDate(rec.recordedAt)}
-                  </span>
-                </div>
+            {records.length === 0 ? (
+              <div className="p-6 text-center text-sm text-slate-500 space-y-3">
+                <p>No health records yet.</p>
+                <Link href="/patient/records">
+                  <Button variant="outline" size="sm">
+                    Add your first record
+                  </Button>
+                </Link>
               </div>
-            ))}
+            ) : (
+              records.slice(0, 3).map((rec) => (
+                <div key={rec.id} className="p-5 sm:px-6 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-slate-950">
+                      {rec.title}
+                    </p>
+                    <ProvenanceBadge provenance={rec.provenance} />
+                  </div>
+                  <p className="text-pretty text-xs leading-relaxed text-slate-600">
+                    {rec.summary}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                    <span>{rec.authorName}</span>
+                    <span className="tabular-nums">
+                      · {formatClinicalDate(rec.recordedAt)}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
 
-        {/* Appointments & Quick Care Shortcuts */}
         <div className="space-y-6 lg:col-span-5">
           <Card>
             <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-slate-100">
@@ -198,25 +204,36 @@ export default function PatientDashboardPage() {
               </Link>
             </CardHeader>
             <CardContent className="divide-y divide-slate-200/80 p-0">
-              {appointments.map((apt) => (
-                <div key={apt.id} className="p-5 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-950">
-                      {apt.doctorName}
-                    </p>
-                    <Badge variant="default" className="capitalize">
-                      {apt.status}
-                    </Badge>
-                  </div>
-                  <p className="text-xs font-medium text-[#2E6B4E]">
-                    {apt.specialty}
-                  </p>
-                  <p className="tabular-nums pt-1 text-xs text-slate-600">
-                    {formatClinicalDate(apt.scheduledStart, true)} ·{" "}
-                    {apt.location}
-                  </p>
+              {appointments.length === 0 ? (
+                <div className="p-6 text-center text-sm text-slate-500 space-y-3">
+                  <p>No upcoming appointments scheduled.</p>
+                  <Link href="/patient/appointments">
+                    <Button variant="outline" size="sm">
+                      Book a visit
+                    </Button>
+                  </Link>
                 </div>
-              ))}
+              ) : (
+                appointments.map((apt) => (
+                  <div key={apt.id} className="p-5 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-slate-950">
+                        {apt.doctorName}
+                      </p>
+                      <Badge variant="default" className="capitalize">
+                        {apt.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs font-medium text-[#2E6B4E]">
+                      {apt.specialty}
+                    </p>
+                    <p className="tabular-nums pt-1 text-xs text-slate-600">
+                      {formatClinicalDate(apt.scheduledStart, true)} ·{" "}
+                      {apt.location}
+                    </p>
+                  </div>
+                ))
+              )}
             </CardContent>
           </Card>
 
@@ -227,10 +244,7 @@ export default function PatientDashboardPage() {
                 className="flex items-center justify-between p-4 transition-colors duration-150 hover:bg-slate-50/80"
               >
                 <div className="flex items-center gap-3">
-                  <FileText
-                    className="h-4 w-4 text-[#2E6B4E] shrink-0"
-                    aria-hidden="true"
-                  />
+                  <FileText className="h-4 w-4 text-[#2E6B4E] shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold text-slate-950">
                       Medical Report Reader
@@ -240,10 +254,7 @@ export default function PatientDashboardPage() {
                     </p>
                   </div>
                 </div>
-                <ArrowRight
-                  className="h-4 w-4 text-slate-400"
-                  aria-hidden="true"
-                />
+                <ArrowRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
               </Link>
 
               <Link
@@ -251,23 +262,17 @@ export default function PatientDashboardPage() {
                 className="flex items-center justify-between p-4 transition-colors duration-150 hover:bg-slate-50/80"
               >
                 <div className="flex items-center gap-3">
-                  <Users
-                    className="h-4 w-4 text-[#2E6B4E] shrink-0"
-                    aria-hidden="true"
-                  />
+                  <Users className="h-4 w-4 text-[#2E6B4E] shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold text-slate-950">
                       Family Care
                     </p>
                     <p className="text-xs text-slate-500">
-                      2 family profiles connected to your account
+                      {snapshot.familyMembers.length} family profiles linked
                     </p>
                   </div>
                 </div>
-                <ArrowRight
-                  className="h-4 w-4 text-slate-400"
-                  aria-hidden="true"
-                />
+                <ArrowRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
               </Link>
 
               <Link
@@ -275,25 +280,19 @@ export default function PatientDashboardPage() {
                 className="flex items-center justify-between p-4 transition-colors duration-150 hover:bg-slate-50/80"
               >
                 <div className="flex items-center gap-3">
-                  <Baby
-                    className="h-4 w-4 text-[#2E6B4E] shrink-0"
-                    aria-hidden="true"
-                  />
+                  <Baby className="h-4 w-4 text-[#2E6B4E] shrink-0" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold text-slate-950">
-                      Maternal Care · Week{" "}
-                      {snapshot.maternalProfile.gestationalWeeks}
+                      Maternal Care
                     </p>
                     <p className="text-xs text-slate-500">
-                      Next antenatal check with{" "}
-                      {snapshot.maternalProfile.primaryClinician}
+                      {snapshot.maternalProfile
+                        ? `Week ${snapshot.maternalProfile.gestationalWeeks}`
+                        : "Track antenatal visits and home checks"}
                     </p>
                   </div>
                 </div>
-                <ArrowRight
-                  className="h-4 w-4 text-slate-400"
-                  aria-hidden="true"
-                />
+                <ArrowRight className="h-4 w-4 text-slate-400" aria-hidden="true" />
               </Link>
             </CardContent>
           </Card>

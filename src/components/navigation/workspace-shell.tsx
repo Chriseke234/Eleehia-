@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   Baby,
@@ -16,6 +16,7 @@ import {
   FileText,
   FlaskConical,
   LayoutDashboard,
+  LogOut,
   Menu,
   Microscope,
   Network,
@@ -35,6 +36,9 @@ import {
 } from "@/config/workspaces";
 import type { AuthenticatedActor, WorkspaceId } from "@/types/domain";
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { RealtimeSyncStatus } from "@/components/shared/realtime-sync-provider";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { clearAllOfflineHealthData } from "@/lib/sync/offline-sync";
 import { cn } from "@/lib/utilities/format";
 
 const ICON_MAP: Record<
@@ -82,8 +86,19 @@ export function WorkspaceShell({
   children,
 }: WorkspaceShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [switcherOpen, setSwitcherOpen] = React.useState(false);
+
+  async function handleSignOut() {
+    await clearAllOfflineHealthData();
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    router.push("/login");
+    router.refresh();
+  }
 
   const config = WORKSPACE_CONFIGS[workspaceId];
 
@@ -284,6 +299,7 @@ export function WorkspaceShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <RealtimeSyncStatus />
             <Link
               href="/patient/notifications"
               className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors duration-150 hover:bg-slate-50"
@@ -291,12 +307,15 @@ export function WorkspaceShell({
             >
               <Bell className="h-4 w-4" />
             </Link>
-            <Link
-              href="/login"
-              className="hidden sm:inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50"
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50 cursor-pointer"
+              aria-label="Sign out and clear offline data"
             >
-              Account
-            </Link>
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Sign out</span>
+            </button>
           </div>
         </header>
 

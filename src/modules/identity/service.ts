@@ -2,53 +2,14 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AppRole, AuthenticatedActor } from "@/types/domain";
 
 /**
- * Default synthetic actor used ONLY when Supabase credentials are not yet
- * configured in local development, allowing full UI/workflow exploration
- * across all six workspaces.
- */
-const DEMO_ACTOR: AuthenticatedActor = {
-  userId: "00000000-0000-4000-8000-000000000001",
-  email: "amara.okafor@eleehia.demo",
-  fullName: "Amara Okafor",
-  roles: [
-    "patient",
-    "caregiver",
-    "healthcare_professional",
-    "hospital_admin",
-    "laboratory_admin",
-    "pharmacy_admin",
-    "platform_admin",
-  ],
-  organisations: [
-    {
-      organisationId: "11111111-1111-4111-8111-111111111101",
-      organisationName: "Lagoon Crest Specialist Hospital",
-      role: "hospital_admin",
-    },
-    {
-      organisationId: "11111111-1111-4111-8111-111111111103",
-      organisationName: "Clina-Lancet Diagnostics Ikeja",
-      role: "laboratory_admin",
-    },
-    {
-      organisationId: "11111111-1111-4111-8111-111111111104",
-      organisationName: "MedPlus Community Pharmacy Yaba",
-      role: "pharmacy_admin",
-    },
-  ],
-  isDemoSession: true,
-};
-
-/**
- * Resolves the currently authenticated actor on the server.
- * When Supabase is configured, verifies the live JWT session via `auth.getUser()`
- * and hydrates roles + organisation memberships from PostgreSQL.
+ * Resolves the currently authenticated actor from live Supabase Auth.
+ * Never falls back to a fictional demo user — unauthenticated requests
+ * receive `null` and are redirected to `/login` by workspace layouts.
  */
 export async function getCurrentActor(): Promise<AuthenticatedActor | null> {
   const supabase = await createSupabaseServerClient();
-
   if (!supabase) {
-    return DEMO_ACTOR;
+    return null;
   }
 
   const {

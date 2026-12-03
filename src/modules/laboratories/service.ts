@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthenticatedActor } from "@/types/domain";
 import { canAccessWorkspace } from "@/lib/security/rbac";
 import { recordAuditEvent } from "@/lib/security/audit";
@@ -28,69 +29,58 @@ export interface LabTestOrder {
   updatedAt: string;
 }
 
-export function getLaboratorySnapshot() {
-  const orders: LabTestOrder[] = [
-    {
-      id: "lab-ord-1",
-      barcode: "SMP-NG-44901",
-      testCode: "FBC-MP",
-      testName: "Full Blood Count + Malaria RDT",
-      sampleType: "EDTA Whole Blood",
-      patientName: "Amara Okafor",
-      eleehiaHealthId: "ELH-NG-849201",
-      orderingDoctor: "Dr. Chidi Nwosu",
-      stage: "pending_review",
-      resultSummary: "Hb 12.6 g/dL, WBC 6.1 x10^9/L, Platelets 248 x10^9/L, Malaria RDT Negative.",
-      flaggedAbnormal: false,
-      updatedAt: "2026-12-03T10:15:00Z",
-    },
-    {
-      id: "lab-ord-2",
-      barcode: "SMP-NG-44908",
-      testCode: "HBA1C-LIP",
-      testName: "HbA1c + Fasting Lipid Profile",
-      sampleType: "Serum + EDTA",
-      patientName: "Chief Nnamdi Okafor",
-      eleehiaHealthId: "ELH-NG-712044",
-      orderingDoctor: "Dr. Chidi Nwosu",
-      stage: "processing",
-      updatedAt: "2026-12-03T11:20:00Z",
-    },
-    {
-      id: "lab-ord-3",
-      barcode: "SMP-NG-44915",
-      testCode: "OGTT-75",
-      testName: "Oral Glucose Tolerance Test (Antenatal)",
-      sampleType: "Fluoride Oxalate Plasma",
-      patientName: "Amara Okafor",
-      eleehiaHealthId: "ELH-NG-849201",
-      orderingDoctor: "Dr. Aisha Bello-Garba",
-      stage: "sample_collected",
-      updatedAt: "2026-12-03T12:05:00Z",
-    },
-  ];
+export async function getLaboratorySnapshot(actor: AuthenticatedActor) {
+  const supabase = await createSupabaseServerClient();
+  const orgId = actor.organisations[0]?.organisationId ?? null;
 
-  const catalogue = [
-    { code: "FBC-MP", name: "Full Blood Count + Malaria RDT", sample: "Whole Blood", turnaroundHours: 4, priceNgn: 8500 },
-    { code: "HBA1C-LIP", name: "HbA1c + Fasting Lipid Profile", sample: "Serum + EDTA", turnaroundHours: 12, priceNgn: 18500 },
-    { code: "OGTT-75", name: "Oral Glucose Tolerance Test (75g)", sample: "Plasma", turnaroundHours: 6, priceNgn: 12000 },
-    { code: "GENO-HPLC", name: "Haemoglobin Genotype (HPLC)", sample: "EDTA Blood", turnaroundHours: 24, priceNgn: 10000 },
-  ];
+  if (!supabase || !orgId) {
+    return {
+      facility: {
+        name: actor.organisations[0]?.organisationName ?? "Your Laboratory",
+        registrationNumber: "Pending registration",
+        city: "Not configured yet",
+      },
+      orders: [] as LabTestOrder[],
+      catalogue: [] as Array<{
+        code: string;
+        name: string;
+        sample: string;
+        turnaroundHours: number;
+        priceNgn: number;
+      }>,
+    };
+  }
+
+  const [{ data: org }, { data: testRows }] = await Promise.all([
+    supabase
+      .from("organisations")
+      .select("name, registration_number, city, state")
+      .eq("id", orgId)
+      .maybeSingle(),
+    supabase
+      .from("laboratory_tests")
+      .select("test_code, name, sample_type, turnaround_hours, price_ngn")
+      .eq("organisation_id", orgId)
+      .eq("is_active", true),
+  ]);
 
   return {
     facility: {
-      name: "Clina-Lancet Diagnostics Ikeja",
-      registrationNumber: "MLSCN-LAB-4410",
-      city: "Victoria Island, Lagos",
+      name: (org?.name as string) ?? "Your Laboratory",
+      registrationNumber: (org?.registration_number as string) ?? "Pending",
+      city: [org?.city, org?.state].filter(Boolean).join(", ") || "Nigeria",
     },
-    orders,
-    catalogue,
+    orders: [] as LabTestOrder[],
+    catalogue: (testRows ?? []).map((t) => ({
+      code: t.test_code as string,
+      name: t.name as string,
+      sample: t.sample_type as string,
+      turnaroundHours: (t.turnaround_hours as number) || 24,
+      priceNgn: (t.price_ngn as number) || 0,
+    })),
   };
 }
 
-/**
- * Enforces laboratory role authorisation before advancing or releasing results.
- */
 export async function transitionLabOrder(params: {
   actor: AuthenticatedActor;
   orderId: string;
@@ -109,7 +99,6 @@ export async function transitionLabOrder(params: {
     };
   }
 
-  // Only laboratory_admin (authorised sign-off lead) may authorise or release final clinical results
   if (
     (input.nextStage === "authorised" || input.nextStage === "released") &&
     !actor.roles.includes("laboratory_admin")

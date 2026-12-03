@@ -1,34 +1,30 @@
+import { redirect } from "next/navigation";
+import { getCurrentActor } from "@/modules/identity/service";
 import { getAdminSnapshot } from "@/modules/administration/service";
 import { getConnectIntegrations } from "@/modules/integrations/service";
 import { AdminWorkspace } from "@/components/admin/admin-workspace";
-import { AnalyticsOverviewCard } from "@/components/shared/analytics-overview";
 
-export default function AdminDashboardPage() {
-  const snapshot = getAdminSnapshot();
-  const integrations = getConnectIntegrations();
+export const dynamic = "force-dynamic";
+
+export default async function AdminDashboardPage() {
+  const actor = await getCurrentActor();
+  if (!actor) redirect("/login");
+
+  const [snapshot, integrations] = await Promise.all([
+    getAdminSnapshot(),
+    getConnectIntegrations(),
+  ]);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Eleehia Platform Governance
+        <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950">
+          Verification &amp; Trust Desk
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Institutional &amp; professional verification, Eleehia AI safety
-          monitoring, Eleehia Connect health, and platform audit oversight.
+        <p className="mt-1 text-pretty text-sm text-slate-600">
+          Review provider credentials, safety notices, and recent activity.
         </p>
       </div>
-
-      <AnalyticsOverviewCard
-        title="Platform Health & Governance Analytics"
-        description="De-identified operational KPIs across verification, Eleehia AI safety, and Eleehia Connect."
-        metrics={[
-          { label: "Credential Verification Completed Within 48h SLA", value: 92, unit: "%", percent: 92 },
-          { label: "Eleehia AI Safety Guardrail Coverage", value: 100, unit: "%", percent: 100 },
-          { label: "Eleehia Connect Sync Success Rate", value: 99, unit: "%", percent: 99 },
-          { label: "Privileged Accounts with MFA Enabled", value: 86, unit: "%", percent: 86 },
-        ]}
-      />
 
       <AdminWorkspace
         initialQueue={snapshot.verificationQueue}

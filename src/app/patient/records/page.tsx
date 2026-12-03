@@ -1,18 +1,25 @@
+import { redirect } from "next/navigation";
+import { getCurrentActor } from "@/modules/identity/service";
 import { getPatientSnapshot } from "@/modules/health-records/service";
 import { RecordsManager } from "@/components/patient/records-manager";
 
-export default function PatientRecordsPage() {
-  const snapshot = getPatientSnapshot();
+export const dynamic = "force-dynamic";
+
+export default async function PatientRecordsPage() {
+  const actor = await getCurrentActor();
+  if (!actor) redirect("/login");
+
+  const snapshot = await getPatientSnapshot(actor);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Personal Health Records
+        <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950">
+          Health Records
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Your longitudinal clinical history across hospitals, laboratories, and
-          self-submitted notes — with full authorship provenance.
+        <p className="mt-1 text-pretty text-sm text-slate-600">
+          Your full medical history across hospitals, laboratories, and personal
+          notes — synced online and saved safely when offline.
         </p>
       </div>
 

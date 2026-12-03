@@ -143,12 +143,32 @@ describe("Phase 5: Admin Verification & Eleehia Connect", () => {
   });
 
   it("enforces Eleehia Connect capability matrix per integration", async () => {
+    const sampleIntegrations = [
+      {
+        id: "int-lancet-lis",
+        organisationName: "Lab Connector",
+        systemName: "MedLab LIS Connector",
+        protocol: "rest_api" as const,
+        status: "active" as const,
+        credentialsEncrypted: true as const,
+        capabilities: {
+          patient_matching: true,
+          appointments: false,
+          lab_results: true,
+          prescriptions: false,
+        },
+        lastSyncedAt: new Date().toISOString(),
+        lastError: null,
+      },
+    ];
+
     const unsupported = await runEleehiaConnectSync({
       actor: makeActor(["hospital_admin"]),
       input: {
         integrationId: "int-lancet-lis",
         capability: "appointments",
       },
+      availableIntegrations: sampleIntegrations,
     });
     expect(unsupported.ok).toBe(false);
 
@@ -158,6 +178,7 @@ describe("Phase 5: Admin Verification & Eleehia Connect", () => {
         integrationId: "int-lancet-lis",
         capability: "lab_results",
       },
+      availableIntegrations: sampleIntegrations,
     });
     expect(supported.ok).toBe(true);
   });

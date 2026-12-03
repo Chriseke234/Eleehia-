@@ -2,24 +2,20 @@ import { NextResponse } from "next/server";
 import { getCurrentActor } from "@/modules/identity/service";
 import {
   dispatchSafeNotification,
-  getInitialNotifications,
+  getLiveNotifications,
   updatePreferencesSchema,
 } from "@/modules/notifications/service";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-/**
- * GET /api/notifications — returns privacy-safe notifications & preferences.
- */
 export async function GET() {
   const actor = await getCurrentActor();
   if (!actor) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json(getInitialNotifications(), { status: 200 });
+  const data = await getLiveNotifications(actor.userId);
+  return NextResponse.json(data, { status: 200 });
 }
 
-/**
- * POST /api/notifications — updates preferences or sends a test safe notification.
- */
 export async function POST(request: Request) {
   try {
     const actor = await getCurrentActor();
@@ -33,8 +29,8 @@ export async function POST(request: Request) {
       const created = await dispatchSafeNotification({
         actorUserId: actor.userId,
         category: "medication",
-        title: "Test Privacy-Safe Reminder",
-        rawPreview: "Time for your Amlodipine 5mg dose", // intentionally contains drug name to verify redaction
+        title: "Privacy-Safe Reminder",
+        rawPreview: "Time for your Amlodipine 5mg dose",
         channel: body.channel ?? "in_app",
         actionUrl: "/patient/medications",
       });
@@ -47,6 +43,18 @@ export async function POST(request: Request) {
         { error: "Invalid notification preferences." },
         { status: 400 }
       );
+    }
+
+    const supabase = await createSupabaseServerClient();
+    if (supabase) {
+      await supabase.from("notification_preferences").upsert({
+        user_id: actor.userId,
+        in_app_enabled: parsed.data.inApp,
+        email_enabled: parsed.data.email,
+        sms_enabled: parsed.data.sms,
+        web_push_enabled: parsed.data.webPush,
+        mask_sensitive_previews: true,
+      });
     }
 
     return NextResponse.json(

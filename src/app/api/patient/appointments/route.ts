@@ -6,10 +6,6 @@ import {
 } from "@/modules/health-records/service";
 import { recordAuditEvent } from "@/lib/security/audit";
 
-/**
- * POST /api/patient/appointments
- * Validates appointment booking, checks for slot conflicts, and records audit trail.
- */
 export async function POST(request: Request) {
   try {
     const actor = await getCurrentActor();
@@ -29,9 +25,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // Server-side conflict guard against existing active bookings
-    const existing = getPatientSnapshot().appointments;
-    const conflict = existing.some(
+    const snapshot = await getPatientSnapshot(actor);
+    const conflict = snapshot.appointments.some(
       (apt) =>
         apt.status !== "cancelled" &&
         apt.doctorName === parsed.data.doctorName &&
@@ -58,7 +53,7 @@ export async function POST(request: Request) {
       hospitalName: parsed.data.hospitalName,
       location:
         parsed.data.appointmentType === "telehealth"
-          ? "Telehealth Video Consultation"
+          ? "Video Visit"
           : parsed.data.hospitalName,
       appointmentType: parsed.data.appointmentType,
       scheduledStart: startDate.toISOString(),
@@ -70,7 +65,7 @@ export async function POST(request: Request) {
     await recordAuditEvent({
       actorUserId: actor.userId,
       actorRole: "patient",
-      patientId: "pat-001",
+      patientId: snapshot.patientProfile.id,
       action: "appointment.create",
       resourceType: "appointments",
       accessContext: "patient_self",

@@ -1,14 +1,8 @@
 import { z } from "zod";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthenticatedActor } from "@/types/domain";
 import { canAccessWorkspace } from "@/lib/security/rbac";
 import { recordAuditEvent } from "@/lib/security/audit";
-
-/**
- * Pharmacy Domain Module (Prescription Verification & Dispensing)
- * Architecture Spec Section 13:
- * - Pharmacies access only authorised prescription details required for
- *   verification and dispensing, with full dispensing audit records.
- */
 
 export const dispensePrescriptionSchema = z.object({
   prescriptionId: z.string().min(1),
@@ -42,63 +36,48 @@ export interface DispensingLogEntry {
   dispensedAt: string;
 }
 
-export function getPharmacySnapshot() {
-  const queue: PharmacyPrescriptionItem[] = [
-    {
-      id: "rx-9001",
-      patientHealthId: "ELH-NG-849201",
-      patientName: "Amara Okafor",
-      medicationName: "Amlodipine 5mg",
-      dosage: "5 mg OD x 60 days",
-      prescribedBy: "Dr. Chidi Nwosu",
-      prescriberLicense: "MDCN/R/48219",
-      quantityPrescribed: 60,
-      status: "verified",
-      issuedAt: "2026-11-18T11:45:00Z",
-    },
-    {
-      id: "rx-9004",
-      patientHealthId: "ELH-NG-849201",
-      patientName: "Amara Okafor",
-      medicationName: "Folic Acid 5mg + Iron Complex",
-      dosage: "1 cap OD x 30 days",
-      prescribedBy: "Dr. Aisha Bello-Garba",
-      prescriberLicense: "MDCN/R/53104",
-      quantityPrescribed: 30,
-      status: "pending_verification",
-      issuedAt: "2026-12-01T09:10:00Z",
-    },
-  ];
+export async function getPharmacySnapshot(actor: AuthenticatedActor) {
+  const supabase = await createSupabaseServerClient();
+  const orgId = actor.organisations[0]?.organisationId ?? null;
 
-  const dispensingLog: DispensingLogEntry[] = [
-    {
-      id: "dsp-3001",
-      prescriptionId: "rx-8890",
-      patientHealthId: "ELH-NG-712044",
-      medicationName: "Metformin 500mg XR",
-      quantityDispensed: 60,
-      counselingNotes: "Take with evening meal to minimise GI upset. Confirmed no missed doses.",
-      dispensedBy: "Pharm. Kemi Adeola (PCN)",
-      dispensedAt: "2026-12-02T15:30:00Z",
-    },
-  ];
+  if (!supabase || !orgId) {
+    return {
+      pharmacy: {
+        name: actor.organisations[0]?.organisationName ?? "Your Pharmacy",
+        registrationNumber: "Pending registration",
+        city: "Not configured yet",
+      },
+      queue: [] as PharmacyPrescriptionItem[],
+      dispensingLog: [] as DispensingLogEntry[],
+      catalogue: [] as Array<{
+        sku: string;
+        name: string;
+        stockStatus: string;
+        unitPriceNgn: number;
+      }>,
+    };
+  }
 
-  const catalogue = [
-    { sku: "RX-AML-5", name: "Amlodipine 5mg Tablets", stockStatus: "In Stock", unitPriceNgn: 1800 },
-    { sku: "RX-FOL-5", name: "Folic Acid 5mg + Iron Complex", stockStatus: "In Stock", unitPriceNgn: 2400 },
-    { sku: "RX-MET-500", name: "Metformin 500mg XR", stockStatus: "In Stock", unitPriceNgn: 3200 },
-    { sku: "RX-ACT-AL", name: "Artemether/Lumefantrine 80/480mg", stockStatus: "Low Stock", unitPriceNgn: 4500 },
-  ];
+  const { data: org } = await supabase
+    .from("organisations")
+    .select("name, registration_number, city, state")
+    .eq("id", orgId)
+    .maybeSingle();
 
   return {
     pharmacy: {
-      name: "MedPlus Community Pharmacy Yaba",
-      registrationNumber: "PCN-RX-78231",
-      city: "Yaba, Lagos",
+      name: (org?.name as string) ?? "Your Pharmacy",
+      registrationNumber: (org?.registration_number as string) ?? "Pending",
+      city: [org?.city, org?.state].filter(Boolean).join(", ") || "Nigeria",
     },
-    queue,
-    dispensingLog,
-    catalogue,
+    queue: [] as PharmacyPrescriptionItem[],
+    dispensingLog: [] as DispensingLogEntry[],
+    catalogue: [] as Array<{
+      sku: string;
+      name: string;
+      stockStatus: string;
+      unitPriceNgn: number;
+    }>,
   };
 }
 

@@ -1,19 +1,8 @@
 import { z } from "zod";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthenticatedActor } from "@/types/domain";
 import { canAccessWorkspace } from "@/lib/security/rbac";
 import { recordAuditEvent } from "@/lib/security/audit";
-
-/**
- * Clinical Domain Module (Consultations & Audited E-Prescriptions)
- * Architecture Spec Section 7:
- * Prescription workflow strictly enforces:
- * 1. Professional permission check
- * 2. Patient consent/relationship verification
- * 3. Zod validation
- * 4. Persistence with author & timestamp
- * 5. Audit event recording
- * 6. Safe patient notification dispatch
- */
 
 export const createPrescriptionSchema = z.object({
   patientId: z.string().min(1),
@@ -73,85 +62,77 @@ export interface ClinicalConsultationNote {
   createdAt: string;
 }
 
-export function getProfessionalSnapshot() {
-  const authorisedPatients: AuthorisedPatientSummary[] = [
-    {
-      patientId: "pat-001",
-      fullName: "Amara Okafor",
-      eleehiaHealthId: "ELH-NG-849201",
-      consentScope: "Full PHR",
-      allergies: ["Penicillin (Amoxicillin)"],
-      nextVisit: "Dec 8, 10:00 AM WAT",
-      reason: "Blood pressure & lipid profile review",
-      hasActiveConsent: true,
-    },
-    {
-      patientId: "pat-002",
-      fullName: "Chief Nnamdi Okafor",
-      eleehiaHealthId: "ELH-NG-712044",
-      consentScope: "Consultations & Labs",
-      allergies: ["None reported"],
-      nextVisit: "Dec 22, 11:00 AM WAT",
-      reason: "Quarterly HbA1c & diabetes follow-up",
-      hasActiveConsent: true,
-    },
-  ];
+export async function getProfessionalSnapshot(actor: AuthenticatedActor) {
+  const supabase = await createSupabaseServerClient();
+  const baseProfile = {
+    fullName: actor.fullName,
+    specialty: "Registered Clinician",
+    licenseNumber: "Verification pending",
+    institution: actor.organisations[0]?.organisationName ?? "Independent Practice",
+    verificationStatus: "pending" as "pending" | "verified",
+  };
 
-  const recentPrescriptions: IssuedPrescription[] = [
-    {
-      id: "rx-9001",
-      patientId: "pat-001",
-      patientName: "Amara Okafor",
-      medicationName: "Amlodipine 5mg",
-      dosage: "5 mg tablet",
-      frequency: "Once daily (Morning)",
-      durationDays: 60,
-      instructions: "Take every morning with water. Monitor BP twice weekly.",
-      authorName: "Dr. Chidi Nwosu",
-      status: "active",
-      issuedAt: "2026-11-18T11:45:00Z",
-    },
-  ];
+  if (!supabase) {
+    return {
+      clinicianProfile: baseProfile,
+      authorisedPatients: [] as AuthorisedPatientSummary[],
+      recentPrescriptions: [] as IssuedPrescription[],
+      recentConsultations: [] as ClinicalConsultationNote[],
+    };
+  }
 
-  const recentConsultations: ClinicalConsultationNote[] = [
-    {
-      id: "cons-4001",
-      patientId: "pat-001",
-      patientName: "Amara Okafor",
-      chiefComplaint: "Routine hypertension & lipid profile follow-up",
-      assessment: "Essential hypertension well controlled (BP 126/80 mmHg). Mildly elevated LDL (134 mg/dL).",
-      plan: "Continue Amlodipine 5mg OD. Dietary lipid optimisation. Repeat lipid panel in 3 months.",
-      vitals: "BP 126/80 mmHg · HR 72 bpm · Temp 36.6°C",
-      authorName: "Dr. Chidi Nwosu",
-      status: "finalised",
-      createdAt: "2026-11-18T11:30:00Z",
-    },
-  ];
+  const [{ data: prof }, { data: consentRows }] = await Promise.all([
+    supabase
+      .from("healthcare_professionals")
+      .select("title, specialty, license_number, verification_status")
+      .eq("user_id", actor.userId)
+      .maybeSingle(),
+    supabase
+      .from("patient_consents")
+      .select("patient_id, scope, purpose, patients(full_name, eleehia_health_id)")
+      .eq("grantee_user_id", actor.userId)
+      .is("revoked_at", null),
+  ]);
+
+  const authorisedPatients: AuthorisedPatientSummary[] = (consentRows ?? []).map((row) => {
+    const pRel = row.patients as
+      | { full_name?: string; eleehia_health_id?: string }
+      | Array<{ full_name?: string; eleehia_health_id?: string }>
+      | null;
+    const pat = Array.isArray(pRel) ? pRel[0] : pRel;
+    return {
+      patientId: row.patient_id as string,
+      fullName: pat?.full_name || "Consented Patient",
+      eleehiaHealthId: pat?.eleehia_health_id || "—",
+      consentScope: String(row.scope).replace(/_/g, " "),
+      allergies: [],
+      nextVisit: "Scheduled via Eleehia",
+      reason: (row.purpose as string) || "General care",
+      hasActiveConsent: true,
+    };
+  });
 
   return {
     clinicianProfile: {
-      fullName: "Dr. Chidi Nwosu",
-      specialty: "Internal Medicine & Cardiology",
-      licenseNumber: "MDCN/R/48219",
-      institution: "Lagoon Crest Specialist Hospital",
-      verificationStatus: "verified" as const,
+      fullName: prof?.title ? `${prof.title} ${actor.fullName}` : actor.fullName,
+      specialty: (prof?.specialty as string) || baseProfile.specialty,
+      licenseNumber: (prof?.license_number as string) || baseProfile.licenseNumber,
+      institution: baseProfile.institution,
+      verificationStatus:
+        prof?.verification_status === "verified" ? ("verified" as const) : ("pending" as const),
     },
     authorisedPatients,
-    recentPrescriptions,
-    recentConsultations,
+    recentPrescriptions: [] as IssuedPrescription[],
+    recentConsultations: [] as ClinicalConsultationNote[],
   };
 }
 
-/**
- * Executes the 6-step audited e-prescription workflow server-side.
- */
 export async function issueAuditedPrescription(params: {
   actor: AuthenticatedActor;
   input: z.infer<typeof createPrescriptionSchema>;
 }): Promise<{ ok: true; prescription: IssuedPrescription } | { ok: false; error: string; status: number }> {
   const { actor, input } = params;
 
-  // Step 1: Verify professional role permission
   if (!canAccessWorkspace(actor.roles, "professional")) {
     return {
       ok: false,
@@ -160,7 +141,6 @@ export async function issueAuditedPrescription(params: {
     };
   }
 
-  // Step 2: Verify active patient care relationship / consent
   if (!input.hasVerifiedConsent) {
     return {
       ok: false,
@@ -169,7 +149,6 @@ export async function issueAuditedPrescription(params: {
     };
   }
 
-  // Step 3 & 4: Save validated prescription with author & timestamp
   const prescription: IssuedPrescription = {
     id: `rx-${Date.now()}`,
     patientId: input.patientId,
@@ -184,7 +163,6 @@ export async function issueAuditedPrescription(params: {
     issuedAt: new Date().toISOString(),
   };
 
-  // Step 5: Record immutable audit event
   await recordAuditEvent({
     actorUserId: actor.userId,
     actorRole: "healthcare_professional",
@@ -195,7 +173,6 @@ export async function issueAuditedPrescription(params: {
     metadata: {
       medicationName: input.medicationName,
       durationDays: input.durationDays,
-      patientNotified: true, // Step 6: safe notification queued
     },
   });
 

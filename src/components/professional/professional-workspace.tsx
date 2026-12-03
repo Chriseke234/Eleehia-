@@ -44,7 +44,7 @@ export function ProfessionalWorkspace({
     patients[0]?.patientId ?? ""
   );
   const selectedPatient =
-    patients.find((p) => p.patientId === selectedPatientId) ?? patients[0];
+    patients.find((p) => p.patientId === selectedPatientId) ?? patients[0] ?? null;
 
   // Consultation + Eleehia AI SOAP Assist state
   const [consultations, setConsultations] =
@@ -71,7 +71,7 @@ export function ProfessionalWorkspace({
   const [rxFeedback, setRxFeedback] = React.useState<string | null>(null);
 
   async function handleGenerateSOAP() {
-    if (!chiefComplaint.trim() || !rawNotes.trim()) return;
+    if (!selectedPatient || !chiefComplaint.trim() || !rawNotes.trim()) return;
     setAiLoading(true);
     setNoteStatus(null);
     try {
@@ -99,6 +99,7 @@ export function ProfessionalWorkspace({
 
   async function handleSaveConsultation(e: React.FormEvent) {
     e.preventDefault();
+    if (!selectedPatient) return;
     setSavingNote(true);
     setNoteStatus(null);
     try {
@@ -133,6 +134,7 @@ export function ProfessionalWorkspace({
 
   async function handleIssuePrescription(e: React.FormEvent) {
     e.preventDefault();
+    if (!selectedPatient) return;
     setRxLoading(true);
     setRxFeedback(null);
     try {
@@ -163,6 +165,17 @@ export function ProfessionalWorkspace({
     } finally {
       setRxLoading(false);
     }
+  }
+
+  if (!selectedPatient) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center text-sm text-slate-500">
+          No patients have shared their records with you yet. Once a patient
+          approves access, they will appear here automatically.
+        </CardContent>
+      </Card>
+    );
   }
 
   return (

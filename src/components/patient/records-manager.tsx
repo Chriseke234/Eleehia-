@@ -4,6 +4,11 @@ import * as React from "react";
 import { Plus, ShieldCheck } from "lucide-react";
 import type { HealthRecordItem, RecordProvenance } from "@/types/domain";
 import { formatClinicalDate } from "@/lib/utilities/format";
+import {
+  enqueueOfflineMutation,
+  readOfflineSnapshot,
+  saveOfflineSnapshot,
+} from "@/lib/sync/offline-sync";
 import { ProvenanceBadge } from "@/components/shared/provenance-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +34,19 @@ export function RecordsManager({
   const [summary, setSummary] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [offlineNotice, setOfflineNotice] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (initialRecords.length > 0) {
+      void saveOfflineSnapshot("patient_records", initialRecords);
+    } else if (typeof navigator !== "undefined" && !navigator.onLine) {
+      void readOfflineSnapshot<HealthRecordItem[]>("patient_records").then(
+        (cached) => {
+          if (cached && cached.length > 0) setRecords(cached);
+        }
+      );
+    }
+  }, [initialRecords]);
 
   const visibleRecords =
     filter === "all"
@@ -38,13 +56,41 @@ export function RecordsManager({
   async function handleAddRecord(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setOfflineNotice(null);
     setSubmitting(true);
+
+    const payload = { category, title, summary };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      await enqueueOfflineMutation("/api/patient/records", payload, "POST");
+      const localItem: HealthRecordItem = {
+        id: `offline-${Date.now()}`,
+        patientId: "local",
+        category: category as HealthRecordItem["category"],
+        title,
+        summary,
+        provenance: "patient_submitted",
+        verificationStatus: "pending",
+        sourceInstitution: null,
+        authorName: "Added by you (Saved offline)",
+        recordedAt: new Date().toISOString(),
+      };
+      const updated = [localItem, ...records];
+      setRecords(updated);
+      await saveOfflineSnapshot("patient_records", updated);
+      setTitle("");
+      setSummary("");
+      setShowForm(false);
+      setOfflineNotice("Saved on this device. It will sync automatically when you reconnect.");
+      setSubmitting(false);
+      return;
+    }
 
     try {
       const res = await fetch("/api/patient/records", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category, title, summary }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -54,12 +100,15 @@ export function RecordsManager({
         return;
       }
 
-      setRecords((prev) => [data as HealthRecordItem, ...prev]);
+      const updated = [data as HealthRecordItem, ...records];
+      setRecords(updated);
+      await saveOfflineSnapshot("patient_records", updated);
       setTitle("");
       setSummary("");
       setShowForm(false);
     } catch {
-      setError("Network error while saving record.");
+      await enqueueOfflineMutation("/api/patient/records", payload, "POST");
+      setOfflineNotice("Connection dropped — saved on this device to sync when back online.");
     } finally {
       setSubmitting(false);
     }
@@ -169,7 +218,21 @@ export function RecordsManager({
         </Card>
       )}
 
+      {offlineNotice && (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+          {offlineNotice}
+        </p>
+      )}
+
       <div className="space-y-4">
+        {visibleRecords.length === 0 && (
+          <Card>
+            <CardContent className="p-8 text-center text-sm text-slate-500">
+              No health records saved yet. Add your first note above, or records
+              shared by your doctor or laboratory will appear here automatically.
+            </CardContent>
+          </Card>
+        )}
         {visibleRecords.map((rec) => (
           <Card key={rec.id}>
             <CardContent className="p-5 sm:p-6 space-y-3">

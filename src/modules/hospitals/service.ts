@@ -1,11 +1,6 @@
 import { z } from "zod";
-
-/**
- * Hospital Management Domain Module (Native Operations + Institutional Config)
- * Architecture Spec Section 10:
- * - Supports both small clinics and large multi-department hospitals via
- *   configurable enabled modules and department structures.
- */
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { AuthenticatedActor } from "@/types/domain";
 
 export const createDepartmentSchema = z.object({
   name: z.string().trim().min(2, "Department name is required").max(80),
@@ -38,99 +33,111 @@ export interface HospitalModuleToggle {
   enabled: boolean;
 }
 
-export function getHospitalSnapshot() {
-  const departments: HospitalDepartment[] = [
-    {
-      id: "dept-1",
-      name: "Internal Medicine & Cardiology",
-      headName: "Dr. Chidi Nwosu",
-      activeClinicians: 8,
-      dailyCapacity: 40,
-      status: "active",
-    },
-    {
-      id: "dept-2",
-      name: "Obstetrics & Maternal Care",
-      headName: "Dr. Aisha Bello-Garba",
-      activeClinicians: 6,
-      dailyCapacity: 30,
-      status: "active",
-    },
-    {
-      id: "dept-3",
-      name: "Paediatrics & Immunisation",
-      headName: "Dr. Tunde Adeyemi",
-      activeClinicians: 5,
-      dailyCapacity: 35,
-      status: "active",
-    },
-  ];
+export async function getHospitalSnapshot(actor: AuthenticatedActor) {
+  const supabase = await createSupabaseServerClient();
+  const orgId = actor.organisations[0]?.organisationId ?? null;
 
-  const staff: HospitalStaffMember[] = [
-    {
-      id: "stf-1",
-      fullName: "Dr. Chidi Nwosu",
-      role: "Consultant Cardiologist",
-      department: "Internal Medicine & Cardiology",
-      credential: "MDCN/R/48219",
-      status: "active",
-    },
-    {
-      id: "stf-2",
-      fullName: "Dr. Tunde Adeyemi",
-      role: "Family & Paediatric Physician",
-      department: "Paediatrics & Immunisation",
-      credential: "MDCN/R/61092",
-      status: "active",
-    },
-    {
-      id: "stf-3",
-      fullName: "RN. Grace Eze",
-      role: "Senior Clinical Nurse",
-      department: "Obstetrics & Maternal Care",
-      credential: "NMCN/RN/88412",
-      status: "active",
-    },
-  ];
-
-  const modules: HospitalModuleToggle[] = [
+  const defaultModules: HospitalModuleToggle[] = [
     {
       key: "appointments",
       label: "Appointments & Queueing",
-      description: "Online booking, check-in queue, and automated WAT reminders.",
+      description: "Online bookings, check-ins, and visit reminders.",
       enabled: true,
     },
     {
       key: "clinical",
-      label: "Native Clinical Documentation",
-      description: "Consultations, structured diagnoses, and audited e-prescriptions.",
+      label: "Clinical Notes & Prescriptions",
+      description: "Doctor visit notes and electronic prescriptions.",
       enabled: true,
     },
     {
       key: "laboratory",
-      label: "In-House Laboratory Workflow",
-      description: "Internal test orders and digital lab result delivery.",
+      label: "In-House Laboratory",
+      description: "Test orders and digital result delivery.",
       enabled: true,
     },
     {
       key: "eleehia_connect",
-      label: "Eleehia Connect (Optional HIS Sync)",
-      description: "HL7 FHIR R4 & REST bridge to existing hospital software.",
-      enabled: true,
+      label: "Connected Clinic Systems",
+      description: "Optional sync with existing clinic software.",
+      enabled: false,
     },
   ];
 
+  if (!supabase || !orgId) {
+    return {
+      hospitalProfile: {
+        id: orgId ?? "unassigned",
+        name: actor.organisations[0]?.organisationName ?? "Your Hospital or Clinic",
+        registrationNumber: "Pending registration",
+        city: "Not configured yet",
+        tier: "Clinic Setup",
+        verificationStatus: "pending" as const,
+      },
+      departments: [] as HospitalDepartment[],
+      staff: [] as HospitalStaffMember[],
+      modules: defaultModules,
+    };
+  }
+
+  const [{ data: org }, { data: deptRows }, { data: memberRows }] =
+    await Promise.all([
+      supabase
+        .from("organisations")
+        .select("id, name, registration_number, city, state, verification_status")
+        .eq("id", orgId)
+        .maybeSingle(),
+      supabase
+        .from("hospital_departments")
+        .select("id, name, is_active")
+        .eq("organisation_id", orgId)
+        .order("name", { ascending: true }),
+      supabase
+        .from("organisation_members")
+        .select("id, role, department, job_title, is_active, user_profiles(full_name)")
+        .eq("organisation_id", orgId)
+        .eq("is_active", true),
+    ]);
+
+  const departments: HospitalDepartment[] = (deptRows ?? []).map((d) => ({
+    id: d.id as string,
+    name: d.name as string,
+    headName: "Assigned Lead",
+    activeClinicians: 1,
+    dailyCapacity: 20,
+    status: d.is_active ? "active" : "paused",
+  }));
+
+  const staff: HospitalStaffMember[] = (memberRows ?? []).map((m) => {
+    const pRel = m.user_profiles as
+      | { full_name?: string }
+      | Array<{ full_name?: string }>
+      | null;
+    const fullName = Array.isArray(pRel)
+      ? pRel[0]?.full_name ?? "Team Member"
+      : pRel?.full_name ?? "Team Member";
+    return {
+      id: m.id as string,
+      fullName,
+      role: (m.job_title as string) || String(m.role).replace(/_/g, " "),
+      department: (m.department as string) || "General",
+      credential: "Active Member",
+      status: "active",
+    };
+  });
+
   return {
     hospitalProfile: {
-      id: "11111111-1111-4111-8111-111111111101",
-      name: "Lagoon Crest Specialist Hospital",
-      registrationNumber: "HEFAMAA-LG-20419",
-      city: "Lekki Phase 1, Lagos",
-      tier: "Multi-Specialty Hospital",
-      verificationStatus: "verified" as const,
+      id: (org?.id as string) ?? orgId,
+      name: (org?.name as string) ?? "Your Hospital or Clinic",
+      registrationNumber: (org?.registration_number as string) ?? "Pending",
+      city: [org?.city, org?.state].filter(Boolean).join(", ") || "Nigeria",
+      tier: "Verified Facility",
+      verificationStatus:
+        org?.verification_status === "verified" ? ("verified" as const) : ("pending" as const),
     },
     departments,
     staff,
-    modules,
+    modules: defaultModules,
   };
 }
