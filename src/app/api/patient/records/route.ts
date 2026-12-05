@@ -1,22 +1,27 @@
-import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/modules/identity/service";
 import {
   createSelfRecordSchema,
   getPatientSnapshot,
 } from "@/modules/health-records/service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 
 export async function GET() {
-  const actor = await getCurrentActor();
-  if (!actor) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireApiPortalAccess("patient");
+  if (!auth.ok) return auth.response;
 
-  const snapshot = await getPatientSnapshot(actor);
+  const snapshot = await getPatientSnapshot(auth.actor);
 
   await recordAuditEvent({
-    actorUserId: actor.userId,
+    actorUserId: auth.actor.userId,
     actorRole: "patient",
     patientId: snapshot.patientProfile.id,
     action: "phr.read",
@@ -24,20 +29,32 @@ export async function GET() {
     accessContext: "patient_self",
   });
 
-  return NextResponse.json(snapshot, { status: 200 });
+  return privateJsonResponse(snapshot, { status: 200 });
 }
 
 export async function POST(request: Request) {
   try {
-    const actor = await getCurrentActor();
-    if (!actor) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireApiPortalAccess("patient");
+    if (!auth.ok) return auth.response;
+
+    const limit = await checkDistributedRateLimit({
+      operation: "clinical_write",
+      userId: auth.actor.userId,
+      ipAddress: extractClientIp(request),
+      path: "/api/patient/records",
+    });
+
+    if (!limit.allowed) {
+      return privateJsonResponse(
+        { error: "Too many record updates. Please wait a moment and try again." },
+        { status: 429, headers: buildRateLimitHeaders(limit) }
+      );
     }
 
     const body = await request.json();
     const parsed = createSelfRecordSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error: "Validation failed",
           details: parsed.error.flatten().fieldErrors,
@@ -47,7 +64,7 @@ export async function POST(request: Request) {
     }
 
     const supabase = await createSupabaseServerClient();
-    const snapshot = await getPatientSnapshot(actor);
+    const snapshot = await getPatientSnapshot(auth.actor);
     const patientId = snapshot.patientProfile.id;
 
     let id = `rec-${Date.now()}`;
@@ -63,14 +80,14 @@ export async function POST(request: Request) {
           summary: parsed.data.summary,
           provenance: "patient_submitted",
           verification_status: "pending",
-          author_user_id: actor.userId,
+          author_user_id: auth.actor.userId,
           recorded_at: recordedAt,
         })
         .select("id, recorded_at")
         .maybeSingle();
 
       if (error) {
-        return NextResponse.json(
+        return privateJsonResponse(
           { error: "Unable to save record to your profile." },
           { status: 500 }
         );
@@ -91,12 +108,12 @@ export async function POST(request: Request) {
       provenance: "patient_submitted" as const,
       verificationStatus: "pending" as const,
       sourceInstitution: null,
-      authorName: `${actor.fullName} (Added by you)`,
+      authorName: `${auth.actor.fullName} (Added by you)`,
       recordedAt,
     };
 
     await recordAuditEvent({
-      actorUserId: actor.userId,
+      actorUserId: auth.actor.userId,
       actorRole: "patient",
       patientId,
       action: "phr.create_self_submitted",
@@ -105,9 +122,12 @@ export async function POST(request: Request) {
       metadata: { category: parsed.data.category },
     });
 
-    return NextResponse.json(createdRecord, { status: 201 });
+    return privateJsonResponse(createdRecord, {
+      status: 201,
+      headers: buildRateLimitHeaders(limit),
+    });
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Unable to save health record." },
       { status: 500 }
     );

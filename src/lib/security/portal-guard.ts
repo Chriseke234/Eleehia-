@@ -5,18 +5,38 @@ import {
   evaluatePortalAccess,
   hasAdminPermission,
 } from "@/lib/security/rbac";
+import { recordSecurityEvent } from "@/lib/security/monitor";
 import type {
   AdminPermission,
   AuthenticatedActor,
   WorkspaceId,
 } from "@/types/domain";
 
+export const PRIVATE_NO_STORE_HEADERS: Record<string, string> = {
+  "Cache-Control": "private, no-store, no-cache, must-revalidate",
+  Pragma: "no-cache",
+  Vary: "Cookie",
+};
+
+/**
+ * Helper to return a JSON response guaranteed not to be publicly cached.
+ */
+export function privateJsonResponse(
+  body: unknown,
+  init?: { status?: number; headers?: Record<string, string> }
+): NextResponse {
+  return NextResponse.json(body, {
+    status: init?.status ?? 200,
+    headers: {
+      ...PRIVATE_NO_STORE_HEADERS,
+      ...(init?.headers ?? {}),
+    },
+  });
+}
+
 /**
  * Server-side portal guard for Next.js App Router layouts and server components.
- * Enforces Revision 1.1 Section 3.3 & 4.3:
- * - Unauthenticated requests redirect to the portal's entry route.
- * - Authenticated users lacking the portal role (e.g., patient visiting /doctor,
- *   /hospital, or /admin) are strictly denied and redirected to their own portal.
+ * Logs unauthorized portal/admin access attempts as structured security events.
  */
 export async function requirePortalAccess(
   workspace: WorkspaceId
@@ -25,6 +45,18 @@ export async function requirePortalAccess(
   const verdict = evaluatePortalAccess(actor, workspace);
 
   if (!verdict.allowed) {
+    if (verdict.reason === "forbidden_role") {
+      await recordSecurityEvent({
+        userId: actor?.userId ?? null,
+        eventType:
+          workspace === "admin"
+            ? "unauthorized_admin_attempt"
+            : "unauthorized_portal_attempt",
+        severity: workspace === "admin" ? "high" : "medium",
+        path: `/${workspace}`,
+        details: { attemptedWorkspace: workspace },
+      });
+    }
     redirect(verdict.redirectTo);
   }
 
@@ -33,7 +65,7 @@ export async function requirePortalAccess(
 
 /**
  * Server-side API guard for Route Handlers.
- * Returns either the authorised actor or a ready-to-return 401/403 NextResponse.
+ * Returns either the authorised actor or a private no-store 401/403 NextResponse.
  */
 export async function requireApiPortalAccess(
   workspace: WorkspaceId
@@ -51,11 +83,24 @@ export async function requireApiPortalAccess(
         ? "Please sign in to continue."
         : verdict.reason === "account_suspended"
           ? "Your account is currently suspended."
-          : "You do not have permission to access this portal.";
+          : "You do not have permission to access this resource.";
+
+    if (verdict.reason === "forbidden_role") {
+      await recordSecurityEvent({
+        userId: actor?.userId ?? null,
+        eventType:
+          workspace === "admin"
+            ? "unauthorized_admin_attempt"
+            : "unauthorized_portal_attempt",
+        severity: workspace === "admin" ? "high" : "medium",
+        path: `/api/${workspace}`,
+        details: { attemptedWorkspace: workspace },
+      });
+    }
 
     return {
       ok: false,
-      response: NextResponse.json(
+      response: privateJsonResponse(
         { error: message, reason: verdict.reason },
         { status }
       ),
@@ -78,9 +123,16 @@ export async function requireApiAdminPermission(
   if (!base.ok) return base;
 
   if (!hasAdminPermission(base.actor, permission)) {
+    await recordSecurityEvent({
+      userId: base.actor.userId,
+      eventType: "unauthorized_admin_attempt",
+      severity: "high",
+      details: { requiredPermission: permission },
+    });
+
     return {
       ok: false,
-      response: NextResponse.json(
+      response: privateJsonResponse(
         {
           error: "Your administrator account does not hold this permission.",
           requiredPermission: permission,

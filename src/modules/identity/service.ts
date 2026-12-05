@@ -6,12 +6,21 @@ import type {
   AuthenticatedActor,
 } from "@/types/domain";
 
+const ADMIN_ROLES: AppRole[] = [
+  "super_admin",
+  "platform_admin",
+  "verification_officer",
+];
+
 /**
- * Resolves the currently authenticated actor from live Supabase Auth.
- * Revision 1.1:
- * - Never falls back to a fictional demo user.
- * - Loads active roles, organisation memberships, account status, and
- *   scoped administrator permissions (when the user holds an admin account).
+ * Resolves the currently authenticated actor from live Supabase Auth and
+ * trusted server-side database state.
+ *
+ * Security Spec Section 3 & 10:
+ * - Never trusts client-provided roles or long-lived JWT claims alone.
+ * - Verifies `user_profiles.is_active` on every request.
+ * - For administrators, verifies `admin_accounts.status === 'active'` so any
+ *   suspended or revoked administrator loses privileges immediately.
  */
 export async function getCurrentActor(): Promise<AuthenticatedActor | null> {
   const supabase = await createSupabaseServerClient();
@@ -47,34 +56,41 @@ export async function getCurrentActor(): Promise<AuthenticatedActor | null> {
         .eq("is_active", true),
     ]);
 
-  const roles: AppRole[] =
+  let roles: AppRole[] =
     roleRows && roleRows.length > 0
       ? roleRows.map((r) => r.role as AppRole)
       : ["patient"];
 
   let adminPermissions: AdminPermission[] = [];
-  const isAdmin = roles.some(
-    (r) =>
-      r === "super_admin" ||
-      r === "platform_admin" ||
-      r === "verification_officer"
-  );
+  const holdsAdminRole = roles.some((r) => ADMIN_ROLES.includes(r));
 
-  if (isAdmin) {
+  if (holdsAdminRole) {
     try {
-      const { data: permRows } = await supabase
-        .from("admin_permission_assignments")
-        .select("permission_code")
-        .eq("user_id", user.id)
-        .is("revoked_at", null);
+      const [{ data: adminAccount }, { data: permRows }] = await Promise.all([
+        supabase
+          .from("admin_accounts")
+          .select("status")
+          .eq("user_id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("admin_permission_assignments")
+          .select("permission_code")
+          .eq("user_id", user.id)
+          .is("revoked_at", null),
+      ]);
 
-      if (permRows && permRows.length > 0) {
+      // Immediate revocation: if admin_accounts marks this admin suspended or revoked,
+      // strip all administrative roles and permissions right away.
+      if (adminAccount && adminAccount.status !== "active") {
+        roles = roles.filter((r) => !ADMIN_ROLES.includes(r));
+        adminPermissions = [];
+      } else if (permRows && permRows.length > 0) {
         adminPermissions = permRows.map(
           (row) => row.permission_code as AdminPermission
         );
       }
     } catch {
-      // Gracefully ignore if Revision 1.1 admin_permission_assignments table is not yet migrated.
+      // Gracefully handle environments where admin_accounts table is unavailable.
     }
   }
 

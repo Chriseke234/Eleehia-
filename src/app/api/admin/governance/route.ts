@@ -1,6 +1,13 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireApiAdminPermission } from "@/lib/security/portal-guard";
+import {
+  privateJsonResponse,
+  requireApiAdminPermission,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 import { createAdminInvitation } from "@/modules/administration/governance";
 
 const permissionEnum = z.enum([
@@ -28,10 +35,24 @@ export async function POST(request: Request) {
   const auth = await requireApiAdminPermission("admin_provisioning");
   if (!auth.ok) return auth.response;
 
+  const limit = await checkDistributedRateLimit({
+    operation: "admin_operation",
+    userId: auth.actor.userId,
+    ipAddress: extractClientIp(request),
+    path: "/api/admin/governance",
+  });
+
+  if (!limit.allowed) {
+    return privateJsonResponse(
+      { error: "Too many administrative provisioning requests. Please wait." },
+      { status: 429, headers: buildRateLimitHeaders(limit) }
+    );
+  }
+
   const raw = await request.json().catch(() => null);
   const parsed = inviteSchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Invalid administrator invitation request.", details: parsed.error.flatten() },
       { status: 400 }
     );
@@ -46,8 +67,11 @@ export async function POST(request: Request) {
   });
 
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: 403 });
+    return privateJsonResponse({ error: result.error }, { status: 403 });
   }
 
-  return NextResponse.json(result, { status: 201 });
+  return privateJsonResponse(result, {
+    status: 201,
+    headers: buildRateLimitHeaders(limit),
+  });
 }

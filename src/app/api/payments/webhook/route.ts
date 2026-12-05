@@ -1,4 +1,10 @@
-import { NextResponse } from "next/server";
+import { privateJsonResponse } from "@/lib/security/portal-guard";
+import { recordSecurityEvent } from "@/lib/security/monitor";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 import {
   normalizePaystackWebhook,
   recordAndProcessWebhookEvent,
@@ -6,16 +12,42 @@ import {
 } from "@/modules/commercial/webhooks";
 
 /**
- * Signed, Idempotent Payment Webhook Endpoint (Revision 1.1 Section 7.5 & AC #19).
- * Verifies HMAC-SHA512 signature using server-side secret key before accepting any event.
+ * Signed, Idempotent Payment Webhook Endpoint (Security Spec Section 14).
+ * Verifies HMAC-SHA512 signature using server-side secret key, applies IP rate
+ * limiting, and logs invalid signature attempts to `security_events`.
  */
 export async function POST(request: Request) {
+  const clientIp = extractClientIp(request);
+
+  const limit = await checkDistributedRateLimit({
+    operation: "payment_operation",
+    ipAddress: clientIp,
+    path: "/api/payments/webhook",
+    customLimit: 120,
+    customWindowMs: 60_000,
+  });
+
+  if (!limit.allowed) {
+    return privateJsonResponse(
+      { error: "Webhook rate limit exceeded." },
+      { status: 429, headers: buildRateLimitHeaders(limit) }
+    );
+  }
+
   const rawBody = await request.text();
   const paystackSignature = request.headers.get("x-paystack-signature");
   const secretKey = process.env.PAYSTACK_SECRET_KEY;
 
   if (!verifyPaystackSignature(rawBody, paystackSignature, secretKey)) {
-    return NextResponse.json(
+    await recordSecurityEvent({
+      eventType: "invalid_webhook_signature",
+      severity: "high",
+      ipAddress: clientIp,
+      path: "/api/payments/webhook",
+      details: { provider: "paystack" },
+    });
+
+    return privateJsonResponse(
       { error: "Invalid webhook signature." },
       { status: 401 }
     );
@@ -25,7 +57,7 @@ export async function POST(request: Request) {
   try {
     parsedPayload = JSON.parse(rawBody) as Record<string, unknown>;
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Malformed JSON payload." },
       { status: 400 }
     );
@@ -35,13 +67,13 @@ export async function POST(request: Request) {
   const outcome = await recordAndProcessWebhookEvent(normalized);
 
   if (outcome.status === "failed") {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: outcome.error ?? "Webhook processing failed." },
       { status: 500 }
     );
   }
 
-  return NextResponse.json({
+  return privateJsonResponse({
     received: true,
     status: outcome.status,
     eventId: outcome.eventId ?? null,
