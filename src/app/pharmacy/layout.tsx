@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { getCurrentActor } from "@/modules/identity/service";
+import { requirePortalAccess } from "@/lib/security/portal-guard";
 import { WorkspaceShell } from "@/components/navigation/workspace-shell";
 
 export default async function PharmacyWorkspaceLayout({
@@ -7,8 +6,7 @@ export default async function PharmacyWorkspaceLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const actor = await getCurrentActor();
-  if (!actor) redirect("/login");
+  const actor = await requirePortalAccess("pharmacy");
 
   return (
     <WorkspaceShell workspaceId="pharmacy" actor={actor}>

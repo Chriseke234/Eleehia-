@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { getSupabaseEnv } from "./env";
 
@@ -34,6 +35,27 @@ export async function createSupabaseServerClient() {
           // Server Component read-only cookie context; middleware handles refresh.
         }
       },
+    },
+  });
+}
+
+/**
+ * Server-only privileged Supabase client for verified payment webhooks,
+ * double-entry ledger postings, and super-admin governance operations.
+ * Revision 1.1 Section 10: Service-role credentials remain strictly server-side
+ * and must NEVER be exposed to browser code or public env variables.
+ */
+export function createSupabaseAdminClient() {
+  const { url } = getSupabaseEnv();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) {
+    return null;
+  }
+
+  return createClient(url, serviceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
     },
   });
 }

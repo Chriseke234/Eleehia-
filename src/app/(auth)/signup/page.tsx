@@ -6,23 +6,26 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, ShieldAlert } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
-const ROLE_OPTIONS = [
-  { id: "patient", label: "Patient / Family Caregiver" },
-  { id: "healthcare_professional", label: "Doctor / Healthcare Professional" },
-  { id: "hospital_admin", label: "Hospital / Clinic" },
-  { id: "laboratory_admin", label: "Diagnostic Laboratory" },
-  { id: "pharmacy_admin", label: "Pharmacy" },
-] as const;
-
+/**
+ * Patient registration flow (Revision 1.1 Section 3.2 & 3.4).
+ * Strictly creates a patient account only — doctors and hospitals must
+ * register through their dedicated verification onboarding portals, and
+ * administrators are provisioned internally only.
+ */
 export default function SignupPage() {
   const router = useRouter();
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [primaryRole, setPrimaryRole] = React.useState<string>("patient");
   const [statusMessage, setStatusMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -45,7 +48,7 @@ export default function SignupPage() {
       options: {
         data: {
           full_name: fullName,
-          requested_role: primaryRole,
+          requested_role: "patient",
         },
       },
     });
@@ -57,23 +60,26 @@ export default function SignupPage() {
     }
 
     setStatusMessage(
-      "Account created! Check your email inbox to verify your Eleehia identity before signing in."
+      "Your personal health account is ready. Please check your email inbox to confirm your address before signing in."
     );
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Create your Eleehia account</CardTitle>
+        <CardTitle>Create your personal health account</CardTitle>
         <CardDescription>
-          One account can hold multiple roles (e.g., a doctor can also manage
-          their own personal health records).
+          Keep your records, lab reports, prescriptions, and family care private
+          and under your control.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSignup} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="fullName" className="text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="fullName"
+              className="text-xs font-semibold text-slate-700"
+            >
               Full name
             </label>
             <Input
@@ -86,7 +92,10 @@ export default function SignupPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="signup-email" className="text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="signup-email"
+              className="text-xs font-semibold text-slate-700"
+            >
               Email address
             </label>
             <Input
@@ -100,7 +109,10 @@ export default function SignupPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="signup-password" className="text-xs font-semibold text-slate-700">
+            <label
+              htmlFor="signup-password"
+              className="text-xs font-semibold text-slate-700"
+            >
               Password
             </label>
             <Input
@@ -114,50 +126,53 @@ export default function SignupPage() {
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="primaryRole" className="text-xs font-semibold text-slate-700">
-              Starting workspace
-            </label>
-            <select
-              id="primaryRole"
-              value={primaryRole}
-              onChange={(e) => setPrimaryRole(e.target.value)}
-              className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
-            >
-              {ROLE_OPTIONS.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+            <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           {statusMessage && (
-            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+            <div className="flex items-start gap-2 rounded-lg border border-[#C6DFD2] bg-[#EAF3EE] p-3 text-xs text-[#1D4E38]">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{statusMessage}</span>
             </div>
           )}
 
           <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Creating account..." : "Create Eleehia Account"}
-            <ArrowRight className="h-4 w-4" />
+            {loading ? "Creating account..." : "Create personal account"}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-slate-500">
-          Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-emerald-700 hover:underline">
-            Sign in
-          </Link>
-        </p>
+        <div className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-center text-xs text-slate-600">
+          <p>
+            Already have an account?{" "}
+            <Link
+              href="/login"
+              className="font-semibold text-[#1D4E38] hover:underline"
+            >
+              Sign in
+            </Link>
+          </p>
+          <p className="text-[11px] text-slate-500">
+            Are you a healthcare provider?{" "}
+            <Link
+              href="/doctor/onboarding"
+              className="font-medium text-slate-800 underline underline-offset-2"
+            >
+              Doctor portal
+            </Link>{" "}
+            ·{" "}
+            <Link
+              href="/hospital/onboarding"
+              className="font-medium text-slate-800 underline underline-offset-2"
+            >
+              Hospital portal
+            </Link>
+          </p>
+        </div>
       </CardContent>
     </Card>
   );

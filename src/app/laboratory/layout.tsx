@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-import { getCurrentActor } from "@/modules/identity/service";
+import { requirePortalAccess } from "@/lib/security/portal-guard";
 import { WorkspaceShell } from "@/components/navigation/workspace-shell";
 
 export default async function LaboratoryWorkspaceLayout({
@@ -7,8 +6,7 @@ export default async function LaboratoryWorkspaceLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const actor = await getCurrentActor();
-  if (!actor) redirect("/login");
+  const actor = await requirePortalAccess("laboratory");
 
   return (
     <WorkspaceShell workspaceId="laboratory" actor={actor}>

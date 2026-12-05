@@ -1,14 +1,12 @@
-import { redirect } from "next/navigation";
-import { getCurrentActor } from "@/modules/identity/service";
+import { requirePortalAccess } from "@/lib/security/portal-guard";
 import { getPatientSnapshot } from "@/modules/health-records/service";
 import { FamilyManager } from "@/components/patient/family-manager";
+import { DirectionalSharingPanel } from "@/components/patient/directional-sharing-panel";
 
 export const dynamic = "force-dynamic";
 
 export default async function PatientFamilyPage() {
-  const actor = await getCurrentActor();
-  if (!actor) redirect("/login");
-
+  const actor = await requirePortalAccess("patient");
   const { familyMembers } = await getPatientSnapshot(actor);
 
   return (
@@ -18,10 +16,12 @@ export default async function PatientFamilyPage() {
           Family Care
         </h1>
         <p className="mt-1 text-pretty text-sm text-slate-600">
-          Manage health profiles for your children and loved ones with clear,
-          revocable caregiver permissions.
+          Connect with adult family members and manage care profiles for your
+          children with clear, directional, revocable permissions.
         </p>
       </div>
+
+      <DirectionalSharingPanel />
 
       <FamilyManager initialMembers={familyMembers} />
     </div>

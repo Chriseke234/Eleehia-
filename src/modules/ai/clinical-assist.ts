@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { recordAuditEvent } from "@/lib/security/audit";
+import { getConfiguredProviderChain } from "@/modules/ai/providers/registry";
+import { runPostSafetyCheck } from "@/modules/ai/safety/post-check";
+import type { LLMProvider } from "@/modules/ai/types";
 
 /**
- * Eleehia AI — Clinical & Administrative Assistance Module (Phase 3)
- * Architecture Spec Section 9:
- * - Assists authorised healthcare professionals with structured SOAP summaries,
- *   follow-up preparation, and patient-friendly care instructions.
- * - Explicitly marked `ai_extracted` — clinicians remain 100% responsible for
- *   reviewing and signing all clinical documentation.
+ * Eleehia AI — Clinical & Administrative Assistance Module (Phase 4 Hybrid)
+ * Architecture Spec Section 4D & 9:
+ * - Uses Engine A deterministic SOAP structuring + optional Engine B LLM polish.
+ * - Falls back automatically to Engine A if no LLM is configured or on error.
+ * - Explicitly marked `ai_extracted` with `requiresClinicianSignOff: true`.
  */
 
 export const clinicalAssistRequestSchema = z.object({
@@ -34,14 +36,28 @@ export interface ClinicalAssistResponse {
   latencyMs: number;
 }
 
+const CLINICIAN_SOAP_SYSTEM_PROMPT = `You are a clinical documentation assistant for verified doctors on Eleehia.
+Convert the doctor's brief intake notes into a concise SOAP draft and a warm, plain-English patient take-home summary.
+Never invent vitals, lab values, or diagnoses not present in the doctor's notes.
+Respond ONLY with valid JSON:
+{
+  "subjective": "...",
+  "objective": "...",
+  "assessmentDraft": "...",
+  "planDraft": "...",
+  "patientTakeHomeSummary": "..."
+}`;
+
 export async function runClinicalAdminAssist(params: {
   request: ClinicalAssistRequest;
   actorUserId: string;
+  providersOverride?: LLMProvider[];
 }): Promise<ClinicalAssistResponse> {
   const startedAt = Date.now();
-  const { request, actorUserId } = params;
-  const engineVersion = process.env.ELEEHIA_AI_MODEL || "eleehia-med-v1";
+  const { request, actorUserId, providersOverride } = params;
+  const engineVersion = process.env.ELEEHIA_AI_MODEL || "eleehia-med-v2";
 
+  // Engine A deterministic baseline SOAP draft (guaranteed fallback)
   const hasElevatedBp = /\b(1[4-9]\d|2\d\d)\s*\/\s*(9\d|1\d\d)\b/.test(
     `${request.vitals ?? ""} ${request.rawNotes}`
   );
@@ -49,7 +65,7 @@ export async function runClinicalAdminAssist(params: {
     request.rawNotes
   );
 
-  const soapSummary = {
+  let soapSummary = {
     subjective: `${request.patientName} presented with: ${request.chiefComplaint}. Clinician intake context: ${request.rawNotes.slice(0, 260)}${request.rawNotes.length > 260 ? "..." : ""}`,
     objective: request.vitals?.trim()
       ? `Recorded vitals/observations: ${request.vitals.trim()}.`
@@ -62,7 +78,51 @@ export async function runClinicalAdminAssist(params: {
       : "1. Confirm clinical management plan and any required prescriptions. 2. Provide red-flag return precautions. 3. Arrange appropriate follow-up interval.",
   };
 
-  const patientTakeHomeSummary = `During your consultation for "${request.chiefComplaint}", your doctor reviewed your symptoms and updated your care plan. Please follow your agreed medication schedule, keep track of any new symptoms, and attend your scheduled follow-up visit.`;
+  let patientTakeHomeSummary = `During your consultation for "${request.chiefComplaint}", your doctor reviewed your symptoms and updated your care plan. Please follow your agreed medication schedule, keep track of any new symptoms, and attend your scheduled follow-up visit.`;
+
+  // Engine B LLM Enhancement (when configured) with graceful fallback to Engine A
+  const providers = providersOverride ?? getConfiguredProviderChain();
+  for (const provider of providers) {
+    if (!provider.isAvailable()) continue;
+    try {
+      const llmRes = await provider.generate({
+        messages: [
+          { role: "system", content: CLINICIAN_SOAP_SYSTEM_PROMPT },
+          {
+            role: "user",
+            content: `Chief complaint: ${request.chiefComplaint}\nVitals: ${
+              request.vitals || "Not provided"
+            }\nClinician notes: ${request.rawNotes}`,
+          },
+        ],
+        temperature: 0.2,
+        maxTokens: 600,
+        jsonMode: true,
+      });
+
+      const parsed = JSON.parse(llmRes.text) as Partial<
+        ClinicalAssistResponse["soapSummary"] & {
+          patientTakeHomeSummary: string;
+        }
+      >;
+
+      if (parsed.subjective && parsed.assessmentDraft && parsed.planDraft) {
+        soapSummary = {
+          subjective: parsed.subjective,
+          objective: parsed.objective || soapSummary.objective,
+          assessmentDraft: parsed.assessmentDraft,
+          planDraft: parsed.planDraft,
+        };
+      }
+      if (parsed.patientTakeHomeSummary) {
+        const post = runPostSafetyCheck(parsed.patientTakeHomeSummary);
+        patientTakeHomeSummary = post.sanitisedSummary;
+      }
+      break;
+    } catch {
+      continue;
+    }
+  }
 
   const followUpChecklist = [
     "Verify patient allergies and active medications before issuing prescriptions.",

@@ -40,6 +40,7 @@ export function EleehiaAIPanel({
     defaultMode
   );
   const [message, setMessage] = React.useState(initialText);
+  const [includeMyRecords, setIncludeMyRecords] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [response, setResponse] = React.useState<EleehiaAIResponse | null>(null);
@@ -55,6 +56,7 @@ export function EleehiaAIPanel({
         body: JSON.stringify({
           mode: activeMode,
           message: promptText,
+          includeMyRecords,
         }),
       });
       const data = await res.json();
@@ -142,10 +144,17 @@ export function EleehiaAIPanel({
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">
-                For guidance and visit preparation only — always confirm care
-                decisions with your doctor.
-              </p>
+              <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={includeMyRecords}
+                  onChange={(e) => setIncludeMyRecords(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
+                />
+                <span>
+                  Include my saved health records for a more tailored answer
+                </span>
+              </label>
               <Button
                 type="submit"
                 className="bg-[#2E6B4E] hover:bg-[#24553E]"

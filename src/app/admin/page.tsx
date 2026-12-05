@@ -1,18 +1,20 @@
-import { redirect } from "next/navigation";
-import { getCurrentActor } from "@/modules/identity/service";
+import { requirePortalAccess } from "@/lib/security/portal-guard";
+import { hasAdminPermission, isSuperAdmin } from "@/lib/security/rbac";
 import { getAdminSnapshot } from "@/modules/administration/service";
 import { getConnectIntegrations } from "@/modules/integrations/service";
+import { getPlatformFinancialSummary } from "@/modules/commercial/reporting";
 import { AdminWorkspace } from "@/components/admin/admin-workspace";
+import { AdminGovernanceAndFinance } from "@/components/admin/admin-governance-and-finance";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
-  const actor = await getCurrentActor();
-  if (!actor) redirect("/login");
+  const actor = await requirePortalAccess("admin");
 
-  const [snapshot, integrations] = await Promise.all([
+  const [snapshot, integrations, financialSummary] = await Promise.all([
     getAdminSnapshot(),
     getConnectIntegrations(),
+    getPlatformFinancialSummary(actor),
   ]);
 
   return (
@@ -22,9 +24,16 @@ export default async function AdminDashboardPage() {
           Verification &amp; Trust Desk
         </h1>
         <p className="mt-1 text-pretty text-sm text-slate-600">
-          Review provider credentials, safety notices, and recent activity.
+          Review provider credentials, platform revenue, administrator
+          permissions, and safety notices.
         </p>
       </div>
+
+      <AdminGovernanceAndFinance
+        financialSummary={financialSummary}
+        canProvisionAdmins={hasAdminPermission(actor, "admin_provisioning")}
+        isSuperAdminUser={isSuperAdmin(actor)}
+      />
 
       <AdminWorkspace
         initialQueue={snapshot.verificationQueue}

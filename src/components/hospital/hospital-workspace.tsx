@@ -8,6 +8,7 @@ import {
   Plus,
   RefreshCw,
   Settings,
+  Sparkles,
   Users,
 } from "lucide-react";
 import type {
@@ -53,6 +54,34 @@ export function HospitalWorkspace({
 
   const [syncMessage, setSyncMessage] = React.useState<string | null>(null);
   const [syncingId, setSyncingId] = React.useState<string | null>(null);
+
+  const [opsQuestion, setOpsQuestion] = React.useState("");
+  const [opsAnswer, setOpsAnswer] = React.useState<string | null>(null);
+  const [opsError, setOpsError] = React.useState<string | null>(null);
+  const [opsLoading, setOpsLoading] = React.useState(false);
+
+  async function handleAskHospitalOps(e: React.FormEvent) {
+    e.preventDefault();
+    if (!opsQuestion.trim()) return;
+    setOpsLoading(true);
+    setOpsError(null);
+    setOpsAnswer(null);
+    try {
+      const res = await fetch("/api/ai/hospital-intelligence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: opsQuestion }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setOpsAnswer(data.summary as string);
+      } else {
+        setOpsError(data.error || "Unable to summarise clinic activity.");
+      }
+    } finally {
+      setOpsLoading(false);
+    }
+  }
 
   async function handleAddDepartment(e: React.FormEvent) {
     e.preventDefault();
@@ -106,6 +135,48 @@ export function HospitalWorkspace({
 
   return (
     <div className="space-y-6">
+      {/* Hospital Operational Insights Assistant */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-[#2E6B4E]" aria-hidden="true" />
+            Clinic Operations Summary Assistant
+          </CardTitle>
+          <CardDescription>
+            Ask plain-English questions about your facility&apos;s departments,
+            staffing, and capacity. Individual patient records are never
+            accessible here.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <form onSubmit={handleAskHospitalOps} className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              value={opsQuestion}
+              onChange={(e) => setOpsQuestion(e.target.value)}
+              placeholder="e.g. Summarise our active departments and daily capacity"
+              className="flex-1"
+            />
+            <Button
+              type="submit"
+              disabled={opsLoading || !opsQuestion.trim()}
+              className="bg-[#2E6B4E] hover:bg-[#24553E]"
+            >
+              {opsLoading ? "Summarising..." : "Ask"}
+            </Button>
+          </form>
+          {opsError && (
+            <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+              {opsError}
+            </p>
+          )}
+          {opsAnswer && (
+            <p className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-3.5 text-xs leading-relaxed text-slate-800">
+              {opsAnswer}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Native Departments */}
       <Card id="departments">
         <CardHeader>

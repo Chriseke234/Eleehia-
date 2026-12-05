@@ -7,6 +7,7 @@ export type AppRole =
   | "patient"
   | "caregiver"
   | "healthcare_professional"
+  | "hospital_owner"
   | "hospital_admin"
   | "hospital_staff"
   | "laboratory_admin"
@@ -14,7 +15,23 @@ export type AppRole =
   | "pharmacy_admin"
   | "pharmacy_staff"
   | "verification_officer"
-  | "platform_admin";
+  | "platform_admin"
+  | "super_admin";
+
+export type AdminPermission =
+  | "user_management"
+  | "hospital_verification"
+  | "doctor_verification"
+  | "laboratory_verification"
+  | "pharmacy_verification"
+  | "subscription_management"
+  | "financial_operations"
+  | "dispute_management"
+  | "platform_analytics"
+  | "security_administration"
+  | "admin_provisioning";
+
+export type AccountStatus = "active" | "suspended" | "pending_verification";
 
 export type WorkspaceId =
   | "patient"
@@ -51,6 +68,8 @@ export interface AuthenticatedActor {
   email: string;
   fullName: string;
   roles: AppRole[];
+  accountStatus?: AccountStatus;
+  adminPermissions?: AdminPermission[];
   organisations: Array<{
     organisationId: string;
     organisationName: string;

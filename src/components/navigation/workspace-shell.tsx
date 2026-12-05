@@ -39,6 +39,7 @@ import { BrandLogo } from "@/components/shared/brand-logo";
 import { RealtimeSyncStatus } from "@/components/shared/realtime-sync-provider";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { clearAllOfflineHealthData } from "@/lib/sync/offline-sync";
+import { getAccessibleWorkspaces } from "@/lib/security/rbac";
 import { cn } from "@/lib/utilities/format";
 
 const ICON_MAP: Record<
@@ -101,6 +102,15 @@ export function WorkspaceShell({
   }
 
   const config = WORKSPACE_CONFIGS[workspaceId];
+  const accessibleWorkspaceIds = React.useMemo(
+    () => getAccessibleWorkspaces(actor.roles),
+    [actor.roles]
+  );
+  const accessibleWorkspaces = React.useMemo(
+    () => WORKSPACE_LIST.filter((ws) => accessibleWorkspaceIds.includes(ws.id)),
+    [accessibleWorkspaceIds]
+  );
+  const canSwitchWorkspaces = accessibleWorkspaces.length > 1;
 
   const renderNav = (onNavigate?: () => void) => (
     <nav
@@ -151,56 +161,67 @@ export function WorkspaceShell({
           <BrandLogo href="/" size="sm" />
         </div>
 
-        {/* Account Space Switcher */}
+        {/* Account Space Switcher — strictly scoped to actor's authorised roles */}
         <div className="border-b border-slate-100 p-3">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setSwitcherOpen((prev) => !prev)}
-              className="flex w-full items-center justify-between rounded-lg border border-slate-200/90 bg-[#FAFBF9] px-3 py-2 text-left text-xs transition-colors duration-150 hover:bg-slate-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E] cursor-pointer"
-              aria-expanded={switcherOpen}
-              aria-label="Switch care view"
-            >
-              <div className="min-w-0">
-                <p className="font-semibold text-slate-900 truncate">
-                  {config.name}
-                </p>
-                <p className="text-[11px] text-slate-500 truncate">
-                  Switch view
-                </p>
-              </div>
-              <ChevronDown
-                className={cn(
-                  "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ease-out",
-                  switcherOpen && "rotate-180"
-                )}
-                aria-hidden="true"
-              />
-            </button>
+          {canSwitchWorkspaces ? (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setSwitcherOpen((prev) => !prev)}
+                className="flex w-full items-center justify-between rounded-lg border border-slate-200/90 bg-[#FAFBF9] px-3 py-2 text-left text-xs transition-colors duration-150 hover:bg-slate-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E] cursor-pointer"
+                aria-expanded={switcherOpen}
+                aria-label="Switch care view"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-slate-900 truncate">
+                    {config.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    Switch authorised view
+                  </p>
+                </div>
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ease-out",
+                    switcherOpen && "rotate-180"
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
 
-            {switcherOpen && (
-              <div className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
-                {WORKSPACE_LIST.map((ws) => (
-                  <Link
-                    key={ws.id}
-                    href={ws.basePath}
-                    onClick={() => setSwitcherOpen(false)}
-                    className={cn(
-                      "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs transition-colors duration-150",
-                      ws.id === workspaceId
-                        ? "bg-[#EAF3EE] font-semibold text-[#1D4E38]"
-                        : "text-slate-700 hover:bg-slate-100"
-                    )}
-                  >
-                    <span>{ws.name}</span>
-                    <span className="text-[10px] text-slate-400">
-                      {ws.shortName}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+              {switcherOpen && (
+                <div className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                  {accessibleWorkspaces.map((ws) => (
+                    <Link
+                      key={ws.id}
+                      href={ws.basePath}
+                      onClick={() => setSwitcherOpen(false)}
+                      className={cn(
+                        "flex items-center justify-between rounded-lg px-2.5 py-2 text-xs transition-colors duration-150",
+                        ws.id === workspaceId
+                          ? "bg-[#EAF3EE] font-semibold text-[#1D4E38]"
+                          : "text-slate-700 hover:bg-slate-100"
+                      )}
+                    >
+                      <span>{ws.name}</span>
+                      <span className="text-[10px] text-slate-400">
+                        {ws.shortName}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-slate-200/80 bg-[#FAFBF9] px-3 py-2">
+              <p className="font-semibold text-xs text-slate-900 truncate">
+                {config.name}
+              </p>
+              <p className="text-[11px] text-slate-500 truncate">
+                {config.accentLabel}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto">{renderNav()}</div>
@@ -247,28 +268,30 @@ export function WorkspaceShell({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="border-b border-slate-100 p-3">
-              <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Switch View
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {WORKSPACE_LIST.map((ws) => (
-                  <Link
-                    key={ws.id}
-                    href={ws.basePath}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={cn(
-                      "rounded-lg px-2.5 py-1.5 text-xs font-medium text-center border transition-colors duration-150",
-                      ws.id === workspaceId
-                        ? "border-[#2E6B4E]/30 bg-[#EAF3EE] text-[#1D4E38]"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                    )}
-                  >
-                    {ws.shortName}
-                  </Link>
-                ))}
+            {canSwitchWorkspaces && (
+              <div className="border-b border-slate-100 p-3">
+                <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Switch Authorised View
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {accessibleWorkspaces.map((ws) => (
+                    <Link
+                      key={ws.id}
+                      href={ws.basePath}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={cn(
+                        "rounded-lg px-2.5 py-1.5 text-xs font-medium text-center border transition-colors duration-150",
+                        ws.id === workspaceId
+                          ? "border-[#2E6B4E]/30 bg-[#EAF3EE] text-[#1D4E38]"
+                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                      )}
+                    >
+                      {ws.shortName}
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
             <div className="flex-1 overflow-y-auto">
               {renderNav(() => setMobileMenuOpen(false))}
             </div>
