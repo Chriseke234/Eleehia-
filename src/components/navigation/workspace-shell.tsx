@@ -155,6 +155,12 @@ export function WorkspaceShell({
 
   return (
     <div className="min-h-dvh bg-[#FAFBF9] lg:flex">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#2E6B4E] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200/80 bg-white">
         <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5">
@@ -323,13 +329,15 @@ export function WorkspaceShell({
 
           <div className="flex items-center gap-2">
             <RealtimeSyncStatus />
-            <Link
-              href="/patient/notifications"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors duration-150 hover:bg-slate-50"
-              aria-label="View reminders and alerts"
-            >
-              <Bell className="h-4 w-4" />
-            </Link>
+            {workspaceId === "patient" && (
+              <Link
+                href="/patient/notifications"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors duration-150 hover:bg-slate-50"
+                aria-label="View reminders and alerts"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
             <button
               type="button"
               onClick={handleSignOut}
@@ -342,7 +350,7 @@ export function WorkspaceShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main id="main-content" className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-5xl">{children}</div>
         </main>
       </div>

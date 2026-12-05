@@ -15,7 +15,6 @@ import { getCurrentActor } from "@/modules/identity/service";
 import { getPatientSnapshot } from "@/modules/health-records/service";
 import { formatClinicalDate } from "@/lib/utilities/format";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -72,22 +71,24 @@ export default async function PatientDashboardPage() {
           </div>
 
           <div className="flex flex-wrap gap-2.5">
-            <Link href="/patient/ai-companion">
-              <Button className="bg-[#2E6B4E] hover:bg-[#24553E]">
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Ask Health Guide
-              </Button>
+            <Link
+              href="/patient/ai-companion"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#2E6B4E] px-4 text-sm font-medium text-white shadow-xs transition-colors duration-150 hover:bg-[#24553E]"
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Ask Health Guide
             </Link>
-            <Link href="/patient/appointments">
-              <Button variant="outline">
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-                Book a Visit
-              </Button>
+            <Link
+              href="/patient/appointments"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-800 transition-colors duration-150 hover:bg-slate-50"
+            >
+              <Calendar className="h-4 w-4" aria-hidden="true" />
+              Book a Visit
             </Link>
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 divide-y divide-slate-200/80 border-t border-slate-200/80 pt-5 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <div className="mt-6 grid grid-cols-2 gap-4 border-t border-slate-200/80 pt-5 sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-slate-200/80">
           <div className="py-2 sm:py-0 sm:pr-5">
             <p className="flex items-center gap-1.5 text-xs text-slate-500">
               <FileHeart className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
@@ -149,21 +150,23 @@ export default async function PatientDashboardPage() {
                 Results from your hospitals, labs, and personal notes
               </CardDescription>
             </div>
-            <Link href="/patient/records">
-              <Button variant="ghost" size="sm">
-                See all
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
+            <Link
+              href="/patient/records"
+              className="inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950"
+            >
+              See all
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </CardHeader>
           <CardContent className="divide-y divide-slate-200/80 p-0">
             {records.length === 0 ? (
               <div className="p-6 text-center text-sm text-slate-500 space-y-3">
                 <p>No health records yet.</p>
-                <Link href="/patient/records">
-                  <Button variant="outline" size="sm">
-                    Add your first record
-                  </Button>
+                <Link
+                  href="/patient/records"
+                  className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                >
+                  Add your first record
                 </Link>
               </div>
             ) : (
@@ -197,20 +200,22 @@ export default async function PatientDashboardPage() {
                 <CardTitle>Upcoming Visits</CardTitle>
                 <CardDescription>Your next scheduled appointments</CardDescription>
               </div>
-              <Link href="/patient/appointments">
-                <Button variant="ghost" size="sm">
-                  Manage
-                </Button>
+              <Link
+                href="/patient/appointments"
+                className="inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950"
+              >
+                Manage
               </Link>
             </CardHeader>
             <CardContent className="divide-y divide-slate-200/80 p-0">
               {appointments.length === 0 ? (
                 <div className="p-6 text-center text-sm text-slate-500 space-y-3">
                   <p>No upcoming appointments scheduled.</p>
-                  <Link href="/patient/appointments">
-                    <Button variant="outline" size="sm">
-                      Book a visit
-                    </Button>
+                  <Link
+                    href="/patient/appointments"
+                    className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                  >
+                    Book a visit
                   </Link>
                 </div>
               ) : (

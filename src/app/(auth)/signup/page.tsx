@@ -66,8 +66,13 @@ export default function SignupPage() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Create your personal health account</CardTitle>
+      <CardHeader className="space-y-1.5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
+          Personal Health Account
+        </p>
+        <CardTitle className="font-editorial text-2xl font-normal text-slate-950">
+          Create your personal health account
+        </CardTitle>
         <CardDescription>
           Keep your records, lab reports, prescriptions, and family care private
           and under your control.

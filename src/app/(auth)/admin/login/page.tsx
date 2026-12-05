@@ -56,12 +56,14 @@ export default function AdminLoginPage() {
 
   return (
     <Card>
-      <CardHeader>
-        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white">
-          <Lock className="h-3 w-3" aria-hidden="true" />
+      <CardHeader className="space-y-1.5">
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-700">
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
           Restricted Access
-        </div>
-        <CardTitle>Eleehia Administration</CardTitle>
+        </p>
+        <CardTitle className="font-editorial text-2xl font-normal text-slate-950">
+          Eleehia Administration
+        </CardTitle>
         <CardDescription>
           Authorised Eleehia personnel only. Public registration is disabled;
           administrator accounts require super-administrator provisioning.

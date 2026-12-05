@@ -93,12 +93,12 @@ export default function DoctorOnboardingPage() {
 
   return (
     <Card>
-      <CardHeader>
-        <div className="mb-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-[#EAF3EE] px-2.5 py-1 text-[11px] font-semibold text-[#1D4E38]">
+      <CardHeader className="space-y-1.5">
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
           <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
           Doctor Portal
-        </div>
-        <CardTitle>
+        </p>
+        <CardTitle className="font-editorial text-2xl font-normal text-slate-950">
           {mode === "signin"
             ? "Sign in to Doctor Desk"
             : "Register as an independent doctor"}

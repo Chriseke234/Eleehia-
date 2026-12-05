@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Activity, HeartPulse } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ClarityPrivacySection } from "@/components/home/clarity-privacy-section";
 import { CareNetworkSection } from "@/components/home/care-network-section";
 import {
@@ -42,13 +41,11 @@ export default function LandingPage() {
             </HeroReveal>
 
             <HeroReveal delay={0.18} className="pt-2">
-              <Link href="/patient">
-                <Button
-                  size="lg"
-                  className="h-11 rounded-lg bg-[#2E6B4E] px-7 text-sm font-medium text-white hover:bg-[#24553E]"
-                >
-                  Open My Health Profile
-                </Button>
+              <Link
+                href="/patient"
+                className="inline-flex h-11 items-center justify-center rounded-lg bg-[#2E6B4E] px-7 text-sm font-medium text-white shadow-xs transition-colors duration-150 hover:bg-[#24553E]"
+              >
+                Open My Health Profile
               </Link>
             </HeroReveal>
           </div>

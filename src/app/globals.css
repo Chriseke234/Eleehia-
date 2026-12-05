@@ -14,6 +14,8 @@
   --eleehia-muted: #475569;
   --eleehia-forest: #2e6b4e;
   --eleehia-forest-hover: #24553e;
+  --eleehia-forest-deep: #1d4e38;
+  --eleehia-sage-tint: #eaf3ee;
   --eleehia-deep: #0b2b1e;
 
   /* Emil Kowalski (emilkowalski/skills) Motion Curves */
@@ -32,6 +34,12 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Impeccable Accessibility: Universal keyboard focus visibility */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--eleehia-forest);
+  outline-offset: 2px;
 }
 
 .font-editorial {
