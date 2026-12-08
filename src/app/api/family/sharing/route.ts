@@ -1,6 +1,13 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireApiPortalAccess } from "@/lib/security/portal-guard";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 import {
   createFamilyConnectionRequest,
   grantDirectionalRecordShare,
@@ -43,10 +50,24 @@ export async function POST(request: Request) {
   const auth = await requireApiPortalAccess("patient");
   if (!auth.ok) return auth.response;
 
+  const limit = await checkDistributedRateLimit({
+    operation: "clinical_write",
+    userId: auth.actor.userId,
+    ipAddress: extractClientIp(request),
+    path: "/api/family/sharing",
+  });
+
+  if (!limit.allowed) {
+    return privateJsonResponse(
+      { error: "Too many sharing updates. Please wait briefly." },
+      { status: 429, headers: buildRateLimitHeaders(limit) }
+    );
+  }
+
   const raw = await request.json().catch(() => null);
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Invalid request payload.", details: parsed.error.flatten() },
       { status: 400 }
     );
@@ -58,8 +79,11 @@ export async function POST(request: Request) {
       recipientEmail: parsed.data.recipientEmail,
       relationshipLabel: parsed.data.relationshipLabel,
     });
-    if (!res.ok) return NextResponse.json({ error: res.error }, { status: 400 });
-    return NextResponse.json(res, { status: 201 });
+    if (!res.ok) return privateJsonResponse({ error: res.error }, { status: 400 });
+    return privateJsonResponse(res, {
+      status: 201,
+      headers: buildRateLimitHeaders(limit),
+    });
   }
 
   if (parsed.data.action === "grant_share") {
@@ -69,8 +93,11 @@ export async function POST(request: Request) {
       categories: parsed.data.categories,
       expiresAt: parsed.data.expiresAt ?? null,
     });
-    if (!res.ok) return NextResponse.json({ error: res.error }, { status: 400 });
-    return NextResponse.json(res, { status: 201 });
+    if (!res.ok) return privateJsonResponse({ error: res.error }, { status: 400 });
+    return privateJsonResponse(res, {
+      status: 201,
+      headers: buildRateLimitHeaders(limit),
+    });
   }
 
   const res = await revokeDirectionalRecordShare({
@@ -78,6 +105,6 @@ export async function POST(request: Request) {
     permissionId: parsed.data.permissionId,
     reason: parsed.data.reason,
   });
-  if (!res.ok) return NextResponse.json({ error: res.error }, { status: 400 });
-  return NextResponse.json(res);
+  if (!res.ok) return privateJsonResponse({ error: res.error }, { status: 400 });
+  return privateJsonResponse(res, { headers: buildRateLimitHeaders(limit) });
 }

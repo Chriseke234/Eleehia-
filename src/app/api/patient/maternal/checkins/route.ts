@@ -1,21 +1,40 @@
-import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/modules/identity/service";
 import {
   createMaternalCheckinSchema,
   logMaternalCheckin,
 } from "@/modules/maternal-health/service";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const actor = await getCurrentActor();
-    if (!actor) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireApiPortalAccess("patient");
+    if (!auth.ok) return auth.response;
+
+    const limit = await checkDistributedRateLimit({
+      operation: "clinical_write",
+      userId: auth.actor.userId,
+      ipAddress: extractClientIp(request),
+      path: "/api/patient/maternal/checkins",
+    });
+
+    if (!limit.allowed) {
+      return privateJsonResponse(
+        { error: "Too many check-in submissions. Please wait briefly." },
+        { status: 429, headers: buildRateLimitHeaders(limit) }
+      );
     }
 
     const body = await request.json();
     const parsed = createMaternalCheckinSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error: "Invalid antenatal check-in data.",
           details: parsed.error.flatten().fieldErrors,
@@ -25,13 +44,16 @@ export async function POST(request: Request) {
     }
 
     const checkin = await logMaternalCheckin({
-      actorUserId: actor.userId,
+      actorUserId: auth.actor.userId,
       input: parsed.data,
     });
 
-    return NextResponse.json(checkin, { status: 201 });
+    return privateJsonResponse(checkin, {
+      status: 201,
+      headers: buildRateLimitHeaders(limit),
+    });
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Unable to save maternal check-in." },
       { status: 500 }
     );

@@ -1,9 +1,16 @@
-import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/modules/identity/service";
 import {
   dispensePrescriptionSchema,
   recordPharmacyDispensing,
 } from "@/modules/pharmacies/service";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 
 /**
  * POST /api/pharmacy/dispense
@@ -11,15 +18,27 @@ import {
  */
 export async function POST(request: Request) {
   try {
-    const actor = await getCurrentActor();
-    if (!actor) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireApiPortalAccess("pharmacy");
+    if (!auth.ok) return auth.response;
+
+    const limit = await checkDistributedRateLimit({
+      operation: "clinical_write",
+      userId: auth.actor.userId,
+      ipAddress: extractClientIp(request),
+      path: "/api/pharmacy/dispense",
+    });
+
+    if (!limit.allowed) {
+      return privateJsonResponse(
+        { error: "Rate limit exceeded. Please wait briefly." },
+        { status: 429, headers: buildRateLimitHeaders(limit) }
+      );
     }
 
     const body = await request.json();
     const parsed = dispensePrescriptionSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error: "Invalid dispensing details.",
           details: parsed.error.flatten().fieldErrors,
@@ -29,20 +48,23 @@ export async function POST(request: Request) {
     }
 
     const result = await recordPharmacyDispensing({
-      actor,
+      actor: auth.actor,
       input: parsed.data,
     });
 
     if (!result.ok) {
-      return NextResponse.json(
+      return privateJsonResponse(
         { error: result.error },
         { status: result.status }
       );
     }
 
-    return NextResponse.json(result.record, { status: 201 });
+    return privateJsonResponse(result.record, {
+      status: 201,
+      headers: buildRateLimitHeaders(limit),
+    });
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Unable to record dispensing." },
       { status: 500 }
     );

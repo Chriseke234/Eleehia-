@@ -1,22 +1,41 @@
-import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/modules/identity/service";
 import {
   createAppointmentSchema,
   getPatientSnapshot,
 } from "@/modules/health-records/service";
 import { recordAuditEvent } from "@/lib/security/audit";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
-    const actor = await getCurrentActor();
-    if (!actor) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireApiPortalAccess("patient");
+    if (!auth.ok) return auth.response;
+
+    const limit = await checkDistributedRateLimit({
+      operation: "appointment_create",
+      userId: auth.actor.userId,
+      ipAddress: extractClientIp(request),
+      path: "/api/patient/appointments",
+    });
+
+    if (!limit.allowed) {
+      return privateJsonResponse(
+        { error: "Too many booking attempts. Please wait a moment and try again." },
+        { status: 429, headers: buildRateLimitHeaders(limit) }
+      );
     }
 
     const body = await request.json();
     const parsed = createAppointmentSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error: "Invalid appointment details.",
           details: parsed.error.flatten().fieldErrors,
@@ -25,7 +44,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const snapshot = await getPatientSnapshot(actor);
+    const snapshot = await getPatientSnapshot(auth.actor);
     const conflict = snapshot.appointments.some(
       (apt) =>
         apt.status !== "cancelled" &&
@@ -34,7 +53,7 @@ export async function POST(request: Request) {
     );
 
     if (conflict) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error:
             "That time slot is already booked with this clinician. Please choose another slot.",
@@ -63,7 +82,7 @@ export async function POST(request: Request) {
     };
 
     await recordAuditEvent({
-      actorUserId: actor.userId,
+      actorUserId: auth.actor.userId,
       actorRole: "patient",
       patientId: snapshot.patientProfile.id,
       action: "appointment.create",
@@ -75,9 +94,12 @@ export async function POST(request: Request) {
       },
     });
 
-    return NextResponse.json(created, { status: 201 });
+    return privateJsonResponse(created, {
+      status: 201,
+      headers: buildRateLimitHeaders(limit),
+    });
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Unable to create appointment." },
       { status: 500 }
     );

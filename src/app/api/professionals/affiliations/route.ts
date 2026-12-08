@@ -1,6 +1,13 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireApiPortalAccess } from "@/lib/security/portal-guard";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 import {
   listDoctorAffiliations,
   respondToAffiliationRequest,
@@ -35,17 +42,31 @@ export async function GET() {
   if (!auth.ok) return auth.response;
 
   const affiliations = await listDoctorAffiliations(auth.actor);
-  return NextResponse.json({ affiliations });
+  return privateJsonResponse({ affiliations });
 }
 
 export async function POST(request: Request) {
   const auth = await requireApiPortalAccess("professional");
   if (!auth.ok) return auth.response;
 
+  const limit = await checkDistributedRateLimit({
+    operation: "clinical_write",
+    userId: auth.actor.userId,
+    ipAddress: extractClientIp(request),
+    path: "/api/professionals/affiliations",
+  });
+
+  if (!limit.allowed) {
+    return privateJsonResponse(
+      { error: "Too many practice updates. Please wait briefly." },
+      { status: 429, headers: buildRateLimitHeaders(limit) }
+    );
+  }
+
   const raw = await request.json().catch(() => null);
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Invalid request payload.", details: parsed.error.flatten() },
       { status: 400 }
     );
@@ -54,9 +75,12 @@ export async function POST(request: Request) {
   if (parsed.data.action === "upsert_practice") {
     const result = await upsertIndependentPractice(auth.actor, parsed.data);
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 400 });
+      return privateJsonResponse({ error: result.error }, { status: 400 });
     }
-    return NextResponse.json(result, { status: 201 });
+    return privateJsonResponse(result, {
+      status: 201,
+      headers: buildRateLimitHeaders(limit),
+    });
   }
 
   const result = await respondToAffiliationRequest({
@@ -66,7 +90,7 @@ export async function POST(request: Request) {
   });
 
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: 403 });
+    return privateJsonResponse({ error: result.error }, { status: 403 });
   }
-  return NextResponse.json(result);
+  return privateJsonResponse(result, { headers: buildRateLimitHeaders(limit) });
 }

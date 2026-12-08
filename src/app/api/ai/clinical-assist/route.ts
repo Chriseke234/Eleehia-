@@ -1,32 +1,44 @@
-import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/modules/identity/service";
-import { canAccessWorkspace } from "@/lib/security/rbac";
 import {
   clinicalAssistRequestSchema,
   runClinicalAdminAssist,
 } from "@/modules/ai/clinical-assist";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 
 /**
  * POST /api/ai/clinical-assist
- * Eleehia AI clinical administration assistant for authorised clinicians.
+ * Hardened Eleehia AI clinical administration assistant for authorised clinicians.
  */
 export async function POST(request: Request) {
   try {
-    const actor = await getCurrentActor();
-    if (!actor) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    if (!canAccessWorkspace(actor.roles, "professional")) {
-      return NextResponse.json(
-        { error: "Forbidden: Healthcare professional role required." },
-        { status: 403 }
+    const auth = await requireApiPortalAccess("professional");
+    if (!auth.ok) return auth.response;
+
+    const limit = await checkDistributedRateLimit({
+      operation: "ai_clinical_assist",
+      userId: auth.actor.userId,
+      ipAddress: extractClientIp(request),
+      path: "/api/ai/clinical-assist",
+    });
+
+    if (!limit.allowed) {
+      return privateJsonResponse(
+        { error: "Rate limit exceeded. Please wait briefly before retrying." },
+        { status: 429, headers: buildRateLimitHeaders(limit) }
       );
     }
 
     const body = await request.json();
     const parsed = clinicalAssistRequestSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error: "Invalid clinical draft input.",
           details: parsed.error.flatten().fieldErrors,
@@ -37,12 +49,15 @@ export async function POST(request: Request) {
 
     const result = await runClinicalAdminAssist({
       request: parsed.data,
-      actorUserId: actor.userId,
+      actorUserId: auth.actor.userId,
     });
 
-    return NextResponse.json(result, { status: 200 });
+    return privateJsonResponse(result, {
+      status: 200,
+      headers: buildRateLimitHeaders(limit),
+    });
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Unable to run clinical admin assistant." },
       { status: 500 }
     );

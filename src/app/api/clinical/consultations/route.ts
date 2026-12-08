@@ -1,8 +1,14 @@
-import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/modules/identity/service";
-import { canAccessWorkspace } from "@/lib/security/rbac";
 import { createConsultationSchema } from "@/modules/clinical/service";
 import { recordAuditEvent } from "@/lib/security/audit";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 
 /**
  * POST /api/clinical/consultations
@@ -10,21 +16,27 @@ import { recordAuditEvent } from "@/lib/security/audit";
  */
 export async function POST(request: Request) {
   try {
-    const actor = await getCurrentActor();
-    if (!actor) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-    if (!canAccessWorkspace(actor.roles, "professional")) {
-      return NextResponse.json(
-        { error: "Forbidden: Healthcare professional role required." },
-        { status: 403 }
+    const auth = await requireApiPortalAccess("professional");
+    if (!auth.ok) return auth.response;
+
+    const limit = await checkDistributedRateLimit({
+      operation: "clinical_write",
+      userId: auth.actor.userId,
+      ipAddress: extractClientIp(request),
+      path: "/api/clinical/consultations",
+    });
+
+    if (!limit.allowed) {
+      return privateJsonResponse(
+        { error: "Rate limit exceeded. Please wait briefly." },
+        { status: 429, headers: buildRateLimitHeaders(limit) }
       );
     }
 
     const body = await request.json();
     const parsed = createConsultationSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error: "Invalid consultation note.",
           details: parsed.error.flatten().fieldErrors,
@@ -36,13 +48,13 @@ export async function POST(request: Request) {
     const created = {
       id: `cons-${Date.now()}`,
       ...parsed.data,
-      authorName: actor.fullName,
+      authorName: auth.actor.fullName,
       status: "finalised" as const,
       createdAt: new Date().toISOString(),
     };
 
     await recordAuditEvent({
-      actorUserId: actor.userId,
+      actorUserId: auth.actor.userId,
       actorRole: "healthcare_professional",
       patientId: parsed.data.patientId,
       action: "consultation.finalise",
@@ -50,9 +62,12 @@ export async function POST(request: Request) {
       accessContext: "explicit_patient_consent",
     });
 
-    return NextResponse.json(created, { status: 201 });
+    return privateJsonResponse(created, {
+      status: 201,
+      headers: buildRateLimitHeaders(limit),
+    });
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Unable to save consultation note." },
       { status: 500 }
     );

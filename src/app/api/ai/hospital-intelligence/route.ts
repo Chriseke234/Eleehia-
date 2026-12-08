@@ -1,39 +1,46 @@
-import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/modules/identity/service";
-import { checkRateLimit } from "@/lib/security/rate-limit";
 import {
   hospitalIntelligenceRequestSchema,
   runHospitalIntelligence,
 } from "@/modules/ai/hospital-intelligence";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 
 /**
  * POST /api/ai/hospital-intelligence
- * Natural-language operational summary for authorised hospital administrators.
+ * Hardened operational summary for authorised hospital administrators.
  * Strictly scoped to aggregate organisation metrics (never individual patient PHI).
  */
 export async function POST(request: Request) {
   try {
-    const actor = await getCurrentActor();
-    if (!actor) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireApiPortalAccess("hospital");
+    if (!auth.ok) return auth.response;
 
-    const limit = checkRateLimit({
-      key: `ai:hospital:${actor.userId}`,
-      limit: 15,
-      windowMs: 60_000,
+    const limit = await checkDistributedRateLimit({
+      operation: "ai_hospital_intelligence",
+      userId: auth.actor.userId,
+      ipAddress: extractClientIp(request),
+      organisationId: auth.actor.organisations[0]?.organisationId ?? null,
+      path: "/api/ai/hospital-intelligence",
     });
+
     if (!limit.allowed) {
-      return NextResponse.json(
+      return privateJsonResponse(
         { error: "Rate limit exceeded. Please wait before trying again." },
-        { status: 429 }
+        { status: 429, headers: buildRateLimitHeaders(limit) }
       );
     }
 
     const body = await request.json();
     const parsed = hospitalIntelligenceRequestSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error: "Invalid operational question.",
           details: parsed.error.flatten().fieldErrors,
@@ -43,20 +50,23 @@ export async function POST(request: Request) {
     }
 
     const result = await runHospitalIntelligence({
-      actor,
+      actor: auth.actor,
       request: parsed.data,
     });
 
     if (!result.ok) {
-      return NextResponse.json(
+      return privateJsonResponse(
         { error: result.error },
         { status: result.status }
       );
     }
 
-    return NextResponse.json(result.data, { status: 200 });
+    return privateJsonResponse(result.data, {
+      status: 200,
+      headers: buildRateLimitHeaders(limit),
+    });
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Unable to process hospital insights request." },
       { status: 500 }
     );

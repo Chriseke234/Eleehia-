@@ -1,9 +1,16 @@
-import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/modules/identity/service";
 import {
   transitionLabOrder,
   transitionLabOrderSchema,
 } from "@/modules/laboratories/service";
+import {
+  privateJsonResponse,
+  requireApiPortalAccess,
+} from "@/lib/security/portal-guard";
+import {
+  buildRateLimitHeaders,
+  checkDistributedRateLimit,
+  extractClientIp,
+} from "@/lib/security/rate-limit";
 
 /**
  * POST /api/laboratory/orders/[id]/transition
@@ -14,16 +21,28 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const actor = await getCurrentActor();
-    if (!actor) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await requireApiPortalAccess("laboratory");
+    if (!auth.ok) return auth.response;
+
+    const limit = await checkDistributedRateLimit({
+      operation: "clinical_write",
+      userId: auth.actor.userId,
+      ipAddress: extractClientIp(request),
+      path: "/api/laboratory/orders/[id]/transition",
+    });
+
+    if (!limit.allowed) {
+      return privateJsonResponse(
+        { error: "Rate limit exceeded. Please wait briefly." },
+        { status: 429, headers: buildRateLimitHeaders(limit) }
+      );
     }
 
     const { id } = await context.params;
     const body = await request.json();
     const parsed = transitionLabOrderSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(
+      return privateJsonResponse(
         {
           error: "Invalid laboratory order transition.",
           details: parsed.error.flatten().fieldErrors,
@@ -33,21 +52,24 @@ export async function POST(
     }
 
     const result = await transitionLabOrder({
-      actor,
+      actor: auth.actor,
       orderId: id,
       input: parsed.data,
     });
 
     if (!result.ok) {
-      return NextResponse.json(
+      return privateJsonResponse(
         { error: result.error },
         { status: result.status }
       );
     }
 
-    return NextResponse.json(result, { status: 200 });
+    return privateJsonResponse(result, {
+      status: 200,
+      headers: buildRateLimitHeaders(limit),
+    });
   } catch {
-    return NextResponse.json(
+    return privateJsonResponse(
       { error: "Unable to transition laboratory order." },
       { status: 500 }
     );
