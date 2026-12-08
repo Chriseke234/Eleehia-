@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { motion } from "motion/react";
 import {
   Activity,
   Baby,
@@ -37,6 +38,13 @@ import {
 import type { AuthenticatedActor, WorkspaceId } from "@/types/domain";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { RealtimeSyncStatus } from "@/components/shared/realtime-sync-provider";
+import {
+  AnimatedMobileDrawer,
+  AnimatedPopover,
+  DashboardMotionProvider,
+  DashboardPageTransition,
+  EASE_OUT_STRONG,
+} from "@/components/motion/dashboard-motion";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { clearAllOfflineHealthData } from "@/lib/sync/offline-sync";
 import { getAccessibleWorkspaces } from "@/lib/security/rbac";
@@ -75,11 +83,12 @@ interface WorkspaceShellProps {
 }
 
 /**
- * Unified Dashboard Shell hardened with ibelick/ui-skills (baseline-ui):
- * - Uses min-h-dvh (never h-screen) to avoid mobile address-bar clipping.
- * - Explicit aria-labels on all icon-only buttons.
- * - Compositor-only, <=200ms ease-out micro-transitions.
- * - Clean, jargon-free human navigation labels.
+ * Unified Dashboard Shell upgraded with Emil Kowalski (emilkowalski/skills) motion:
+ * - MotionConfig reducedMotion="user" across all dashboard feature pages.
+ * - Gliding `layoutId` active navigation indicator (200ms strong ease-out).
+ * - Vaul-inspired mobile drawer physics & origin-top workspace switcher popover.
+ * - Crisp 190ms route entrance transition on every feature page.
+ * - Strictly scoped workspace switcher per Revision 1.1 RBAC.
  */
 export function WorkspaceShell({
   workspaceId,
@@ -90,6 +99,30 @@ export function WorkspaceShell({
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   const [switcherOpen, setSwitcherOpen] = React.useState(false);
+  const switcherRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSwitcherOpen(false);
+        setMobileMenuOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (
+        switcherRef.current &&
+        !switcherRef.current.contains(e.target as Node)
+      ) {
+        setSwitcherOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onClickOutside);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onClickOutside);
+    };
+  }, []);
 
   async function handleSignOut() {
     await clearAllOfflineHealthData();
@@ -112,7 +145,7 @@ export function WorkspaceShell({
   );
   const canSwitchWorkspaces = accessibleWorkspaces.length > 1;
 
-  const renderNav = (onNavigate?: () => void) => (
+  const renderNav = (mode: "desktop" | "mobile", onNavigate?: () => void) => (
     <nav
       className="flex-1 space-y-0.5 px-3 py-3"
       aria-label={`${config.name} navigation`}
@@ -132,21 +165,30 @@ export function WorkspaceShell({
             key={item.href}
             href={item.href}
             onClick={onNavigate}
+            aria-current={isActive ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E]",
+              "relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E]",
               isActive
-                ? "bg-[#EAF3EE] text-[#1D4E38]"
+                ? "text-[#1D4E38]"
                 : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-950"
             )}
           >
+            {isActive && (
+              <motion.span
+                layoutId={`workspace-nav-active-${mode}`}
+                transition={{ duration: 0.2, ease: EASE_OUT_STRONG }}
+                className="absolute inset-0 rounded-lg bg-[#EAF3EE]"
+                aria-hidden="true"
+              />
+            )}
             <Icon
               className={cn(
-                "h-4 w-4 shrink-0",
+                "relative z-10 h-4 w-4 shrink-0 transition-colors duration-150",
                 isActive ? "text-[#2E6B4E]" : "text-slate-400"
               )}
               aria-hidden="true"
             />
-            <span className="truncate">{item.label}</span>
+            <span className="relative z-10 truncate">{item.label}</span>
           </Link>
         );
       })}
@@ -154,49 +196,53 @@ export function WorkspaceShell({
   );
 
   return (
-    <div className="min-h-dvh bg-[#FAFBF9] lg:flex">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#2E6B4E] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
-      >
-        Skip to main content
-      </a>
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200/80 bg-white">
-        <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5">
-          <BrandLogo href="/" size="sm" />
-        </div>
+    <DashboardMotionProvider>
+      <div className="min-h-dvh bg-[#FAFBF9] lg:flex">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#2E6B4E] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
 
-        {/* Account Space Switcher — strictly scoped to actor's authorised roles */}
-        <div className="border-b border-slate-100 p-3">
-          {canSwitchWorkspaces ? (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setSwitcherOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between rounded-lg border border-slate-200/90 bg-[#FAFBF9] px-3 py-2 text-left text-xs transition-colors duration-150 hover:bg-slate-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E] cursor-pointer"
-                aria-expanded={switcherOpen}
-                aria-label="Switch care view"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-slate-900 truncate">
-                    {config.name}
-                  </p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    Switch authorised view
-                  </p>
-                </div>
-                <ChevronDown
-                  className={cn(
-                    "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ease-out",
-                    switcherOpen && "rotate-180"
-                  )}
-                  aria-hidden="true"
-                />
-              </button>
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200/80 bg-white">
+          <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5">
+            <BrandLogo href="/" size="sm" />
+          </div>
 
-              {switcherOpen && (
-                <div className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+          {/* Account Space Switcher — strictly scoped to actor's authorised roles */}
+          <div className="border-b border-slate-100 p-3">
+            {canSwitchWorkspaces ? (
+              <div ref={switcherRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setSwitcherOpen((prev) => !prev)}
+                  className="flex w-full items-center justify-between rounded-lg border border-slate-200/90 bg-[#FAFBF9] px-3 py-2 text-left text-xs transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-slate-100/70 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E] cursor-pointer"
+                  aria-expanded={switcherOpen}
+                  aria-label="Switch care view"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 truncate">
+                      {config.name}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      Switch authorised view
+                    </p>
+                  </div>
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 ease-out",
+                      switcherOpen && "rotate-180"
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <AnimatedPopover
+                  open={switcherOpen}
+                  className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-lg shadow-slate-950/5"
+                >
                   {accessibleWorkspaces.map((ws) => (
                     <Link
                       key={ws.id}
@@ -215,145 +261,143 @@ export function WorkspaceShell({
                       </span>
                     </Link>
                   ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-lg border border-slate-200/80 bg-[#FAFBF9] px-3 py-2">
-              <p className="font-semibold text-xs text-slate-900 truncate">
-                {config.name}
-              </p>
-              <p className="text-[11px] text-slate-500 truncate">
-                {config.accentLabel}
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 overflow-y-auto">{renderNav()}</div>
-
-        {/* Account Footer */}
-        <div className="border-t border-slate-100 p-3.5">
-          <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2E6B4E] text-xs font-semibold text-white">
-              {actor.fullName
-                .split(" ")
-                .map((n) => n[0])
-                .slice(0, 2)
-                .join("")}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-slate-900">
-                {actor.fullName}
-              </p>
-              <p className="truncate text-[11px] text-slate-500">
-                {actor.email}
-              </p>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile & Tablet Slide-Over Drawer */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="fixed inset-0 bg-slate-950/35 backdrop-blur-[2px]"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-2xl pb-[env(safe-area-inset-bottom)]">
-            <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4">
-              <BrandLogo href="/" size="sm" />
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
-                aria-label="Close navigation menu"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {canSwitchWorkspaces && (
-              <div className="border-b border-slate-100 p-3">
-                <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Switch Authorised View
+                </AnimatedPopover>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200/80 bg-[#FAFBF9] px-3 py-2">
+                <p className="font-semibold text-xs text-slate-900 truncate">
+                  {config.name}
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {accessibleWorkspaces.map((ws) => (
-                    <Link
-                      key={ws.id}
-                      href={ws.basePath}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={cn(
-                        "rounded-lg px-2.5 py-1.5 text-xs font-medium text-center border transition-colors duration-150",
-                        ws.id === workspaceId
-                          ? "border-[#2E6B4E]/30 bg-[#EAF3EE] text-[#1D4E38]"
-                          : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                      )}
-                    >
-                      {ws.shortName}
-                    </Link>
-                  ))}
-                </div>
+                <p className="text-[11px] text-slate-500 truncate">
+                  {config.accentLabel}
+                </p>
               </div>
             )}
-            <div className="flex-1 overflow-y-auto">
-              {renderNav(() => setMobileMenuOpen(false))}
+          </div>
+
+          <div className="flex-1 overflow-y-auto">{renderNav("desktop")}</div>
+
+          {/* Account Footer */}
+          <div className="border-t border-slate-100 p-3.5">
+            <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2E6B4E] text-xs font-semibold text-white">
+                {actor.fullName
+                  .split(" ")
+                  .map((n) => n[0])
+                  .slice(0, 2)
+                  .join("")}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-slate-900">
+                  {actor.fullName}
+                </p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {actor.email}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        </aside>
 
-      {/* Main Content Area */}
-      <div className="flex flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 min-w-0">
+        {/* Mobile & Tablet Animated Slide-Over Drawer */}
+        <AnimatedMobileDrawer
+          open={mobileMenuOpen}
+          onClose={() => setMobileMenuOpen(false)}
+        >
+          <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4">
+            <BrandLogo href="/" size="sm" />
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 lg:hidden"
-              aria-label="Open navigation menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 active:scale-[0.96] cursor-pointer"
+              aria-label="Close navigation menu"
             >
-              <Menu className="h-5 w-5" />
+              <X className="h-5 w-5" aria-hidden="true" />
             </button>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-950">
-                {config.name}
-              </p>
-              <p className="hidden truncate text-xs text-slate-500 sm:block">
-                {config.tagline}
-              </p>
-            </div>
           </div>
+          {canSwitchWorkspaces && (
+            <div className="border-b border-slate-100 p-3">
+              <p className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Switch Authorised View
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {accessibleWorkspaces.map((ws) => (
+                  <Link
+                    key={ws.id}
+                    href={ws.basePath}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      "rounded-lg px-2.5 py-2 text-xs font-medium text-center border transition-colors duration-150",
+                      ws.id === workspaceId
+                        ? "border-[#2E6B4E]/30 bg-[#EAF3EE] text-[#1D4E38]"
+                        : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                    )}
+                  >
+                    {ws.shortName}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="flex-1 overflow-y-auto">
+            {renderNav("mobile", () => setMobileMenuOpen(false))}
+          </div>
+        </AnimatedMobileDrawer>
 
-          <div className="flex items-center gap-2">
-            <RealtimeSyncStatus />
-            {workspaceId === "patient" && (
-              <Link
-                href="/patient/notifications"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors duration-150 hover:bg-slate-50"
-                aria-label="View reminders and alerts"
+        {/* Main Content Area */}
+        <div className="flex flex-1 flex-col lg:pl-64">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-6 lg:px-8">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 transition-[background-color,transform] duration-150 hover:bg-slate-100 active:scale-[0.96] lg:hidden cursor-pointer"
+                aria-label="Open navigation menu"
               >
-                <Bell className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 transition-colors duration-150 hover:bg-slate-50 cursor-pointer"
-              aria-label="Sign out and clear offline data"
-            >
-              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Sign out</span>
-            </button>
-          </div>
-        </header>
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-950">
+                  {config.name}
+                </p>
+                <p className="hidden truncate text-xs text-slate-500 sm:block">
+                  {config.tagline}
+                </p>
+              </div>
+            </div>
 
-        <main id="main-content" className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-5xl">{children}</div>
-        </main>
+            <div className="flex items-center gap-2">
+              <RealtimeSyncStatus />
+              {workspaceId === "patient" && (
+                <Link
+                  href="/patient/notifications"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-[background-color,transform] duration-150 hover:bg-slate-50 active:scale-[0.96]"
+                  aria-label="View reminders and alerts"
+                >
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 transition-[background-color,transform] duration-150 hover:bg-slate-50 active:scale-[0.97] cursor-pointer"
+                aria-label="Sign out and clear offline data"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Sign out</span>
+              </button>
+            </div>
+          </header>
+
+          <main id="main-content" className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-5xl">
+              <DashboardPageTransition routeKey={pathname}>
+                {children}
+              </DashboardPageTransition>
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
+    </DashboardMotionProvider>
   );
 }

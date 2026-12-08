@@ -6,6 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { ProfessionalWorkspace } from "@/components/professional/professional-workspace";
 import { DoctorPracticeAndAffiliations } from "@/components/professional/doctor-practice-and-affiliations";
+import { DashboardSection } from "@/components/motion/dashboard-motion";
 
 export const dynamic = "force-dynamic";
 
@@ -61,17 +62,21 @@ export default async function DoctorDashboardPage() {
         </Badge>
       </div>
 
-      <ProfessionalWorkspace
-        patients={snapshot.authorisedPatients}
-        initialPrescriptions={snapshot.recentPrescriptions}
-        initialConsultations={snapshot.recentConsultations}
-      />
+      <DashboardSection delay={0.04}>
+        <ProfessionalWorkspace
+          patients={snapshot.authorisedPatients}
+          initialPrescriptions={snapshot.recentPrescriptions}
+          initialConsultations={snapshot.recentConsultations}
+        />
+      </DashboardSection>
 
-      <DoctorPracticeAndAffiliations
-        initialAffiliations={affiliations}
-        unsettledEarningsNgn={unsettledEarningsNgn}
-        settledEarningsNgn={settledEarningsNgn}
-      />
+      <DashboardSection delay={0.09}>
+        <DoctorPracticeAndAffiliations
+          initialAffiliations={affiliations}
+          unsettledEarningsNgn={unsettledEarningsNgn}
+          settledEarningsNgn={settledEarningsNgn}
+        />
+      </DashboardSection>
     </div>
   );
 }

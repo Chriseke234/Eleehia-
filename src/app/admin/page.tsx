@@ -5,6 +5,7 @@ import { getConnectIntegrations } from "@/modules/integrations/service";
 import { getPlatformFinancialSummary } from "@/modules/commercial/reporting";
 import { AdminWorkspace } from "@/components/admin/admin-workspace";
 import { AdminGovernanceAndFinance } from "@/components/admin/admin-governance-and-finance";
+import { DashboardSection } from "@/components/motion/dashboard-motion";
 
 export const dynamic = "force-dynamic";
 
@@ -29,18 +30,22 @@ export default async function AdminDashboardPage() {
         </p>
       </div>
 
-      <AdminGovernanceAndFinance
-        financialSummary={financialSummary}
-        canProvisionAdmins={hasAdminPermission(actor, "admin_provisioning")}
-        isSuperAdminUser={isSuperAdmin(actor)}
-      />
+      <DashboardSection delay={0.04}>
+        <AdminGovernanceAndFinance
+          financialSummary={financialSummary}
+          canProvisionAdmins={hasAdminPermission(actor, "admin_provisioning")}
+          isSuperAdminUser={isSuperAdmin(actor)}
+        />
+      </DashboardSection>
 
-      <AdminWorkspace
-        initialQueue={snapshot.verificationQueue}
-        aiSafetyEvents={snapshot.aiSafetyEvents}
-        auditLogs={snapshot.recentAuditLogs}
-        integrations={integrations}
-      />
+      <DashboardSection delay={0.09}>
+        <AdminWorkspace
+          initialQueue={snapshot.verificationQueue}
+          aiSafetyEvents={snapshot.aiSafetyEvents}
+          auditLogs={snapshot.recentAuditLogs}
+          integrations={integrations}
+        />
+      </DashboardSection>
     </div>
   );
 }

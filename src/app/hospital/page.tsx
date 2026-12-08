@@ -9,6 +9,7 @@ import {
   HospitalCommercialPanel,
   type HospitalPlanOption,
 } from "@/components/hospital/hospital-commercial-panel";
+import { DashboardSection } from "@/components/motion/dashboard-motion";
 
 export const dynamic = "force-dynamic";
 
@@ -109,21 +110,25 @@ export default async function HospitalDashboardPage() {
         </Badge>
       </div>
 
-      <HospitalWorkspace
-        initialDepartments={snapshot.departments}
-        staff={snapshot.staff}
-        initialModules={snapshot.modules}
-        integrations={integrations}
-      />
+      <DashboardSection delay={0.04}>
+        <HospitalWorkspace
+          initialDepartments={snapshot.departments}
+          staff={snapshot.staff}
+          initialModules={snapshot.modules}
+          integrations={integrations}
+        />
+      </DashboardSection>
 
-      <HospitalCommercialPanel
-        activePlanName={activePlanName}
-        subscriptionStatus={subscriptionStatus}
-        availablePlans={availablePlans}
-        unsettledSettlementsNgn={unsettledSettlementsNgn}
-        completedSettlementsNgn={completedSettlementsNgn}
-        activeAffiliatedDoctorsCount={activeAffiliatedDoctorsCount}
-      />
+      <DashboardSection delay={0.09}>
+        <HospitalCommercialPanel
+          activePlanName={activePlanName}
+          subscriptionStatus={subscriptionStatus}
+          availablePlans={availablePlans}
+          unsettledSettlementsNgn={unsettledSettlementsNgn}
+          completedSettlementsNgn={completedSettlementsNgn}
+          activeAffiliatedDoctorsCount={activeAffiliatedDoctorsCount}
+        />
+      </DashboardSection>
     </div>
   );
 }

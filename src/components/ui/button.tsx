@@ -3,12 +3,12 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utilities/format";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium tracking-[-0.01em] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium tracking-[-0.01em] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E] focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-emerald-700 text-white hover:bg-emerald-800 active:bg-emerald-900",
+          "bg-[#2E6B4E] text-white hover:bg-[#24553E] active:bg-[#1D4E38]",
         secondary:
           "bg-slate-900 text-white hover:bg-slate-800",
         outline:
@@ -17,7 +17,7 @@ const buttonVariants = cva(
         destructive:
           "bg-rose-700 text-white hover:bg-rose-800",
         subtle:
-          "bg-emerald-50 text-emerald-900 border border-emerald-200/70 hover:bg-emerald-100/70",
+          "bg-[#EAF3EE] text-[#1D4E38] border border-[#C6DFD2] hover:bg-[#DCECE3]",
       },
       size: {
         default: "h-10 px-4 py-2",
