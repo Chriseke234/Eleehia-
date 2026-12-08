@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
   AccountStatus,
@@ -22,7 +23,8 @@ const ADMIN_ROLES: AppRole[] = [
  * - For administrators, verifies `admin_accounts.status === 'active'` so any
  *   suspended or revoked administrator loses privileges immediately.
  */
-export async function getCurrentActor(): Promise<AuthenticatedActor | null> {
+export const getCurrentActor = cache(
+  async (): Promise<AuthenticatedActor | null> => {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return null;
@@ -125,4 +127,4 @@ export async function getCurrentActor(): Promise<AuthenticatedActor | null> {
     organisations,
     isDemoSession: false,
   };
-}
+});

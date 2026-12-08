@@ -8,7 +8,12 @@ export const metadata: Metadata = {
     "Discover verified hospitals, clinics, diagnostic laboratories, pharmacies, and healthcare professionals on Eleehia.",
 };
 
-export const dynamic = "force-dynamic";
+/**
+ * CRITICAL Optimization #2: Incremental Static Regeneration (60s).
+ * Serves the public verified care directory from cache instead of hitting
+ * remote Supabase on every single page load. Contains zero private PHI.
+ */
+export const revalidate = 60;
 
 export default async function DiscoverPage() {
   const { institutions, doctors } = await getLiveDiscoveryCatalog();

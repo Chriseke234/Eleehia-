@@ -142,28 +142,33 @@ export async function getPatientSnapshot(
       .from("health_records")
       .select("*")
       .eq("patient_id", patientId)
-      .order("recorded_at", { ascending: false }),
+      .order("recorded_at", { ascending: false })
+      .limit(50),
     supabase
       .from("medications")
       .select("*")
       .eq("patient_id", patientId)
       .eq("is_active", true)
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .limit(50),
     supabase
       .from("appointments")
       .select("*")
       .eq("patient_id", patientId)
-      .order("scheduled_start", { ascending: true }),
+      .order("scheduled_start", { ascending: true })
+      .limit(50),
     supabase
       .from("patient_consents")
       .select("*")
       .eq("patient_id", patientId)
-      .order("granted_at", { ascending: false }),
+      .order("granted_at", { ascending: false })
+      .limit(25),
     supabase
       .from("caregiver_relationships")
       .select("*, patients(full_name, blood_group, genotype, eleehia_health_id)")
       .eq("caregiver_user_id", actor.userId)
-      .is("revoked_at", null),
+      .is("revoked_at", null)
+      .limit(25),
     supabase
       .from("maternal_profiles")
       .select("*")
@@ -174,7 +179,8 @@ export async function getPatientSnapshot(
       .from("medical_documents")
       .select("*")
       .eq("patient_id", patientId)
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
 
   const records: HealthRecordItem[] = (recordRows ?? []).map((r) => ({
