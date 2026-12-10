@@ -36,14 +36,24 @@ export const metadata: Metadata = {
   description:
     "Unified, AI-powered healthcare ecosystem connecting patients, doctors, hospitals, laboratories, and pharmacies across Nigeria and beyond.",
   manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "Eleehia",
+    statusBarStyle: "default",
+  },
   icons: {
-    icon: "/images/eleehia-logo.png",
-    apple: "/icons/icon-192.png",
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#047857",
+  themeColor: "#2E6B4E",
   width: "device-width",
   initialScale: 1,
 };

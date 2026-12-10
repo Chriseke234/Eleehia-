@@ -146,7 +146,6 @@ export function NotificationsCenter({
               ["inApp", "In-App Notifications"],
               ["email", "Email Updates"],
               ["sms", "SMS Reminders (Nigeria)"],
-              ["webPush", "PWA Web Push"],
             ] as const
           ).map(([key, label]) => (
             <div
