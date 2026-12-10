@@ -6,6 +6,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { PwaRegister } from "@/components/shared/pwa-register";
+import { CookieConsentBanner } from "@/components/shared/cookie-consent-banner";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -60,6 +61,7 @@ export default function RootLayout({
       <body className="min-h-dvh font-sans antialiased bg-[#FAFBF9] text-slate-900 selection:bg-emerald-100 selection:text-emerald-950">
         <PwaRegister />
         {children}
+        <CookieConsentBanner />
       </body>
     </html>
   );

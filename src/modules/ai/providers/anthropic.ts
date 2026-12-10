@@ -33,10 +33,43 @@ export class AnthropicLLMProvider implements LLMProvider {
     const systemMessage = request.messages.find((m) => m.role === "system")?.content;
     const messages = request.messages
       .filter((m) => m.role !== "system")
-      .map((m) => ({
-        role: m.role === "assistant" ? "assistant" : "user",
-        content: m.content,
-      }));
+      .map((m) => {
+        if (!m.attachments || m.attachments.length === 0) {
+          return {
+            role: m.role === "assistant" ? "assistant" : "user",
+            content: m.content,
+          };
+        }
+
+        const blocks: Array<Record<string, unknown>> = [];
+        for (const attachment of m.attachments) {
+          if (attachment.mimeType === "application/pdf") {
+            blocks.push({
+              type: "document",
+              source: {
+                type: "base64",
+                media_type: "application/pdf",
+                data: attachment.base64Data,
+              },
+            });
+          } else {
+            blocks.push({
+              type: "image",
+              source: {
+                type: "base64",
+                media_type: attachment.mimeType,
+                data: attachment.base64Data,
+              },
+            });
+          }
+        }
+        blocks.push({ type: "text", text: m.content });
+
+        return {
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: blocks,
+        };
+      });
 
     const res = await fetchWithTimeoutAndRetry(
       "https://api.anthropic.com/v1/messages",

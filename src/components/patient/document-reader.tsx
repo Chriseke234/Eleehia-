@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { FileText, Lock, Sparkles } from "lucide-react";
 import type { PatientSnapshot } from "@/modules/health-records/service";
 import { formatClinicalDate } from "@/lib/utilities/format";
@@ -14,6 +15,7 @@ export function DocumentReaderWorkspace({
 }: {
   documents: PatientSnapshot["documents"];
 }) {
+  const router = useRouter();
   const [selectedText, setSelectedText] = React.useState(
     documents[0]?.rawSampleText ?? ""
   );
@@ -69,6 +71,7 @@ export function DocumentReaderWorkspace({
         key={selectedKey}
         defaultMode="document_reader"
         initialText={selectedText}
+        onDocumentSaved={() => router.refresh()}
       />
     </div>
   );

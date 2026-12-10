@@ -34,6 +34,37 @@ export class OpenAILLMProvider implements LLMProvider {
     }
 
     const startedAt = Date.now();
+    const formattedMessages = request.messages.map((m) => {
+      if (!m.attachments || m.attachments.length === 0) {
+        return { role: m.role, content: m.content };
+      }
+
+      const contentParts: Array<Record<string, unknown>> = [
+        { type: "text", text: m.content },
+      ];
+
+      for (const attachment of m.attachments) {
+        if (attachment.mimeType.startsWith("image/")) {
+          contentParts.push({
+            type: "image_url",
+            image_url: {
+              url: `data:${attachment.mimeType};base64,${attachment.base64Data}`,
+            },
+          });
+        } else if (attachment.mimeType === "application/pdf") {
+          contentParts.push({
+            type: "file",
+            file: {
+              filename: attachment.fileName,
+              file_data: `data:application/pdf;base64,${attachment.base64Data}`,
+            },
+          });
+        }
+      }
+
+      return { role: m.role, content: contentParts };
+    });
+
     const res = await fetchWithTimeoutAndRetry(
       `${this.baseUrl}/chat/completions`,
       {
@@ -44,7 +75,7 @@ export class OpenAILLMProvider implements LLMProvider {
         },
         body: JSON.stringify({
           model: this.defaultModel,
-          messages: request.messages,
+          messages: formattedMessages,
           temperature: request.temperature ?? 0.2,
           max_tokens: request.maxTokens ?? 1024,
           ...(request.jsonMode

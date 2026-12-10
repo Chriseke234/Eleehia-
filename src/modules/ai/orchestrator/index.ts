@@ -1,6 +1,7 @@
 import type { EleehiaAIRequest, EleehiaAIResponse } from "@/modules/ai/engine";
 import type {
   HybridAITaskType,
+  LLMAttachment,
   LLMProvider,
   ProvenanceContextItem,
   UsageMetrics,
@@ -28,12 +29,20 @@ export async function orchestrateEleehiaAI(params: {
   };
   actorUserId: string | null;
   extraContext?: ProvenanceContextItem[];
+  attachments?: LLMAttachment[];
   providersOverride?: LLMProvider[];
   forceExistingEngine?: boolean;
 }): Promise<EleehiaAIResponse> {
   const startedAt = Date.now();
-  const { request, actorUserId, extraContext, providersOverride, forceExistingEngine } =
-    params;
+  const {
+    request,
+    actorUserId,
+    extraContext,
+    attachments,
+    providersOverride,
+    forceExistingEngine,
+  } = params;
+  const hasAttachments = Boolean(attachments && attachments.length > 0);
 
   // 1. Pre-Safety & Prompt-Injection Guard
   const preSafety = runPreSafetyCheck(request.message);
@@ -100,16 +109,25 @@ export async function orchestrateEleehiaAI(params: {
         sanitisedUserInput: preSafety.sanitisedInput || request.message,
         mode: request.mode,
         groundedContext,
+        attachments,
         providersOverride,
       });
 
       postSafetyViolations = llmResult.postSafetyViolations;
 
-      // Combine Engine A's verified structured findings/citations with Engine B's conversational clarity
+      // Combine Engine A's verified structured findings/citations with Engine B's conversational & document reading clarity
+      const mergedFindings =
+        hasAttachments &&
+        llmResult.keyFindings &&
+        llmResult.keyFindings.length > 0
+          ? llmResult.keyFindings
+          : existingResponse.keyFindings;
+
       finalResponse = {
         ...existingResponse,
         headline: llmResult.headline || existingResponse.headline,
         summary: llmResult.summary || existingResponse.summary,
+        keyFindings: mergedFindings,
         questionsForDoctor:
           llmResult.questionsForDoctor && llmResult.questionsForDoctor.length > 0
             ? llmResult.questionsForDoctor
@@ -144,6 +162,39 @@ export async function orchestrateEleehiaAI(params: {
         fallbackUsed: true,
       };
     }
+  }
+
+  // If a patient uploaded a file/image while running without an external multimodal LLM,
+  // give a transparent, helpful response instead of pretending the image was read.
+  if (
+    hasAttachments &&
+    usage.provider === "existing_engine" &&
+    !finalResponse.redFlagDetected
+  ) {
+    const fileLabel = attachments!.map((a) => a.fileName).join(", ");
+    finalResponse = {
+      ...finalResponse,
+      headline: `File received: ${fileLabel}`,
+      summary:
+        "Your uploaded file passed Eleehia's security checks, but visual document/image reading requires a configured server-side AI vision provider (Gemini, OpenAI, or Anthropic). You can still paste key lab lines or symptoms in the text box for an instant breakdown from Eleehia's built-in clinical engine.",
+      keyFindings: [
+        {
+          label: "Document Validation",
+          value: fileLabel,
+          status: "info",
+          explanation:
+            "File type and signature were verified safely on the server. Add a GEMINI_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY on the server to enable direct image & PDF reading.",
+        },
+        ...finalResponse.keyFindings.filter(
+          (f) => f.label !== "General Health Guidance"
+        ),
+      ],
+      nextSteps: [
+        "Paste key numbers or lines from your report (for example, Haemoglobin or Fasting Glucose) for an instant built-in breakdown.",
+        "Share the original report directly with your verified doctor for clinical interpretation.",
+      ],
+      latencyMs: Date.now() - startedAt,
+    };
   }
 
   // 5. Usage, Safety & Audit Telemetry

@@ -15,9 +15,17 @@ export type HybridAITaskType =
 
 export type AIEngineRoute = "existing_engine" | "llm_engine" | "hybrid";
 
+export interface LLMAttachment {
+  fileName: string;
+  mimeType: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+  base64Data: string;
+  sizeBytes: number;
+}
+
 export interface LLMMessage {
   role: "system" | "user" | "assistant";
   content: string;
+  attachments?: LLMAttachment[];
 }
 
 export interface LLMGenerateRequest {

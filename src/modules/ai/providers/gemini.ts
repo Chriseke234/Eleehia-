@@ -32,10 +32,28 @@ export class GeminiLLMProvider implements LLMProvider {
     const systemMessage = request.messages.find((m) => m.role === "system")?.content;
     const contents = request.messages
       .filter((m) => m.role !== "system")
-      .map((m) => ({
-        role: m.role === "assistant" ? "model" : "user",
-        parts: [{ text: m.content }],
-      }));
+      .map((m) => {
+        const parts: Array<
+          | { text: string }
+          | { inlineData: { mimeType: string; data: string } }
+        > = [{ text: m.content }];
+
+        if (m.attachments && m.attachments.length > 0) {
+          for (const attachment of m.attachments) {
+            parts.push({
+              inlineData: {
+                mimeType: attachment.mimeType,
+                data: attachment.base64Data,
+              },
+            });
+          }
+        }
+
+        return {
+          role: m.role === "assistant" ? "model" : "user",
+          parts,
+        };
+      });
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       this.defaultModel

@@ -10,12 +10,20 @@ import {
   buildAuthorisedPatientContext,
   retrieveSupabaseKnowledgeContext,
 } from "@/modules/ai/context/builder";
-import type { ProvenanceContextItem } from "@/modules/ai/types";
+import {
+  ALLOWED_DOCUMENT_TYPES,
+  type MedicalDocumentType,
+  savePatientMedicalDocumentToVault,
+  validateAndPrepareUploadFile,
+  type ValidatedUploadPayload,
+} from "@/modules/health-records/document-upload";
+import type { LLMAttachment, ProvenanceContextItem } from "@/modules/ai/types";
 
 /**
  * POST /api/ai/companion
  * Hardened server-side entry point for Eleehia's Hybrid Health Guide & Report Reader.
- * Enforces authentication, active status, distributed rate limiting, and private no-store headers.
+ * Supports both JSON text queries and multipart/form-data document/image uploads
+ * (PDF, JPEG, PNG, WebP up to 10 MB) with optional patient-controlled vault saving.
  */
 export async function POST(request: Request) {
   try {
@@ -51,8 +59,54 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const parsed = aiCompanionRequestSchema.safeParse(body);
+    const contentType = request.headers.get("content-type") || "";
+    let rawPayload: Record<string, unknown>;
+    let validatedUpload: ValidatedUploadPayload | null = null;
+    let saveToVault = false;
+    let documentType: MedicalDocumentType = "lab_report";
+
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const rawMode = String(formData.get("mode") || "document_reader");
+      const rawMessage = String(formData.get("message") || "").trim();
+      const includeMyRecords = String(formData.get("includeMyRecords") || "") === "true";
+      saveToVault = String(formData.get("saveToVault") || "") === "true";
+
+      const rawDocType = String(formData.get("documentType") || "lab_report");
+      if (
+        (ALLOWED_DOCUMENT_TYPES as readonly string[]).includes(rawDocType)
+      ) {
+        documentType = rawDocType as MedicalDocumentType;
+      }
+
+      const uploaded = formData.get("file");
+      if (uploaded && uploaded instanceof File && uploaded.size > 0) {
+        const prepared = await validateAndPrepareUploadFile(uploaded);
+        if (!prepared.ok) {
+          return privateJsonResponse(
+            { error: prepared.error },
+            { status: 400, headers: buildRateLimitHeaders(limit) }
+          );
+        }
+        validatedUpload = prepared.payload;
+      }
+
+      const effectiveMessage =
+        rawMessage ||
+        (validatedUpload
+          ? `Please read and explain this uploaded medical file (${validatedUpload.sanitizedFileName}) in plain English.`
+          : "");
+
+      rawPayload = {
+        mode: rawMode,
+        message: effectiveMessage,
+        includeMyRecords,
+      };
+    } else {
+      rawPayload = (await request.json()) as Record<string, unknown>;
+    }
+
+    const parsed = aiCompanionRequestSchema.safeParse(rawPayload);
     if (!parsed.success) {
       return privateJsonResponse(
         {
@@ -72,11 +126,45 @@ export async function POST(request: Request) {
     ]);
     extraContext.push(...ragItems, ...phrItems);
 
+    const attachments: LLMAttachment[] | undefined = validatedUpload
+      ? [validatedUpload.attachment]
+      : undefined;
+
     const result = await runEleehiaAI({
       request: parsed.data,
       actorUserId: actor.userId,
       extraContext,
+      attachments,
     });
+
+    if (validatedUpload) {
+      let savedToVault = false;
+      let documentId: string | undefined;
+      let vaultNotice = "Analysed without saving to your vault (per your choice).";
+
+      if (saveToVault) {
+        const vaultResult = await savePatientMedicalDocumentToVault({
+          actor,
+          upload: validatedUpload,
+          documentType,
+          aiSummary: `${result.headline}\n\n${result.summary}`,
+        });
+        savedToVault = vaultResult.saved;
+        documentId = vaultResult.documentId;
+        if (vaultResult.notice) {
+          vaultNotice = vaultResult.notice;
+        }
+      }
+
+      result.uploadedDocument = {
+        fileName: validatedUpload.sanitizedFileName,
+        mimeType: validatedUpload.mimeType,
+        sizeBytes: validatedUpload.sizeBytes,
+        savedToVault,
+        documentId,
+        vaultNotice,
+      };
+    }
 
     return privateJsonResponse(result, {
       status: 200,

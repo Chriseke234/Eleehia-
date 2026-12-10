@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { orchestrateEleehiaAI } from "@/modules/ai/orchestrator";
-import type { LLMProvider, ProvenanceContextItem } from "@/modules/ai/types";
+import type {
+  LLMAttachment,
+  LLMProvider,
+  ProvenanceContextItem,
+} from "@/modules/ai/types";
 
 /**
  * Eleehia AI Public Facade (Backwards-Compatible Entry Point)
@@ -50,6 +54,14 @@ export interface EleehiaAIResponse {
   safetyDisclaimer: string;
   provenanceTag: "ai_extracted";
   latencyMs: number;
+  uploadedDocument?: {
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    savedToVault: boolean;
+    documentId?: string;
+    vaultNotice?: string;
+  };
 }
 
 export async function runEleehiaAI(params: {
@@ -58,6 +70,7 @@ export async function runEleehiaAI(params: {
   };
   actorUserId: string | null;
   extraContext?: ProvenanceContextItem[];
+  attachments?: LLMAttachment[];
   providersOverride?: LLMProvider[];
 }): Promise<EleehiaAIResponse> {
   return orchestrateEleehiaAI({
@@ -67,6 +80,7 @@ export async function runEleehiaAI(params: {
     },
     actorUserId: params.actorUserId,
     extraContext: params.extraContext,
+    attachments: params.attachments,
     providersOverride: params.providersOverride,
   });
 }

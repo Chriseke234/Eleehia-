@@ -5,10 +5,7 @@ import { getConnectIntegrations } from "@/modules/integrations/service";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
 import { HospitalWorkspace } from "@/components/hospital/hospital-workspace";
-import {
-  HospitalCommercialPanel,
-  type HospitalPlanOption,
-} from "@/components/hospital/hospital-commercial-panel";
+import type { HospitalPlanOption } from "@/components/hospital/hospital-commercial-panel";
 import { DashboardSection } from "@/components/motion/dashboard-motion";
 
 export const dynamic = "force-dynamic";
@@ -86,29 +83,76 @@ export default async function HospitalDashboardPage() {
     activeAffiliatedDoctorsCount = affs?.length ?? 0;
   }
 
+  const totalDailyCapacity = snapshot.departments.reduce(
+    (sum, d) => sum + d.dailyCapacity,
+    0
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950">
-            {snapshot.hospitalProfile.name}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {snapshot.hospitalProfile.tier} · {snapshot.hospitalProfile.city}
-          </p>
+    <div className="space-y-7">
+      {/* Editorial Facility Masthead */}
+      <header className="space-y-5 border-b border-slate-200/90 pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
+              Facility Operations
+            </p>
+            <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950 sm:text-4xl">
+              {snapshot.hospitalProfile.name}
+            </h1>
+            <p className="text-sm text-slate-600">
+              {snapshot.hospitalProfile.tier} · {snapshot.hospitalProfile.city}
+            </p>
+          </div>
+          <Badge
+            variant={
+              snapshot.hospitalProfile.verificationStatus === "verified"
+                ? "default"
+                : "warning"
+            }
+            className="clinical-mono px-3 py-1"
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {snapshot.hospitalProfile.registrationNumber}
+          </Badge>
         </div>
-        <Badge
-          variant={
-            snapshot.hospitalProfile.verificationStatus === "verified"
-              ? "default"
-              : "warning"
-          }
-          className="px-3 py-1"
-        >
-          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          {snapshot.hospitalProfile.registrationNumber}
-        </Badge>
-      </div>
+
+        {/* Hairline Operations Summary Ledger */}
+        <dl className="grid grid-cols-2 gap-y-4 border-t border-slate-200/70 pt-4 sm:grid-cols-4 sm:gap-y-0 sm:divide-x sm:divide-slate-200/80">
+          <div className="sm:pr-6">
+            <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
+              Departments
+            </dt>
+            <dd className="tabular-nums mt-1 text-2xl font-semibold text-slate-950">
+              {snapshot.departments.length}
+            </dd>
+          </div>
+          <div className="sm:px-6">
+            <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
+              Daily Slots
+            </dt>
+            <dd className="tabular-nums mt-1 text-2xl font-semibold text-slate-950">
+              {totalDailyCapacity}
+            </dd>
+          </div>
+          <div className="sm:px-6">
+            <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
+              Clinical Staff
+            </dt>
+            <dd className="tabular-nums mt-1 text-2xl font-semibold text-slate-950">
+              {snapshot.staff.length}
+            </dd>
+          </div>
+          <div className="sm:pl-6">
+            <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
+              Affiliated Doctors
+            </dt>
+            <dd className="tabular-nums mt-1 text-2xl font-semibold text-slate-950">
+              {activeAffiliatedDoctorsCount}
+            </dd>
+          </div>
+        </dl>
+      </header>
 
       <DashboardSection delay={0.04}>
         <HospitalWorkspace
@@ -116,17 +160,14 @@ export default async function HospitalDashboardPage() {
           staff={snapshot.staff}
           initialModules={snapshot.modules}
           integrations={integrations}
-        />
-      </DashboardSection>
-
-      <DashboardSection delay={0.09}>
-        <HospitalCommercialPanel
-          activePlanName={activePlanName}
-          subscriptionStatus={subscriptionStatus}
-          availablePlans={availablePlans}
-          unsettledSettlementsNgn={unsettledSettlementsNgn}
-          completedSettlementsNgn={completedSettlementsNgn}
-          activeAffiliatedDoctorsCount={activeAffiliatedDoctorsCount}
+          commercial={{
+            activePlanName,
+            subscriptionStatus,
+            availablePlans,
+            unsettledSettlementsNgn,
+            completedSettlementsNgn,
+            activeAffiliatedDoctorsCount,
+          }}
         />
       </DashboardSection>
     </div>

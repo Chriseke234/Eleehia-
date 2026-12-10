@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PublicNavbar } from "@/components/navigation/public-navbar";
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { CookiePreferencesTrigger } from "@/components/shared/cookie-preferences-trigger";
 import { ShieldCheck } from "lucide-react";
 
 export default function PublicLayout({
@@ -14,7 +15,7 @@ export default function PublicLayout({
       <div className="flex-1">{children}</div>
       <footer className="border-t border-slate-200/80 bg-[#FAFBF9]">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid gap-8 md:grid-cols-4">
+          <div className="grid gap-8 md:grid-cols-5">
             <div className="md:col-span-2 space-y-3">
               <BrandLogo href="/" size="sm" showTagline />
               <p className="max-w-md text-sm text-slate-600 leading-relaxed text-pretty">
@@ -43,6 +44,16 @@ export default function PublicLayout({
                 <li><Link href="/hospital" className="hover:text-emerald-800">Hospitals &amp; Clinics</Link></li>
                 <li><Link href="/laboratory" className="hover:text-emerald-800">Laboratories</Link></li>
                 <li><Link href="/pharmacy" className="hover:text-emerald-800">Pharmacies</Link></li>
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Privacy &amp; Trust
+              </p>
+              <ul className="mt-3 space-y-2 text-sm text-slate-600">
+                <li><Link href="/cookie-policy" className="hover:text-emerald-800">Cookie Policy</Link></li>
+                <li><Link href="/third-party-disclosure" className="hover:text-emerald-800">Third-Party Disclosure</Link></li>
+                <li><CookiePreferencesTrigger /></li>
               </ul>
             </div>
           </div>
