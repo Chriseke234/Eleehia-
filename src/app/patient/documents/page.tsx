@@ -18,8 +18,9 @@ export default async function PatientDocumentsPage() {
           Medical Report Reader
         </h1>
         <p className="mt-1 text-pretty text-sm text-slate-600">
-          Upload a lab report PDF or photo, open saved reports, or paste lines
-          from any medical document for a clear, plain-English explanation.
+          Upload a lab report from your device, take a photo, or scan a paper
+          document to save it privately or get a clear, plain-English
+          explanation.
         </p>
       </div>
 

@@ -11,7 +11,9 @@ import {
   retrieveSupabaseKnowledgeContext,
 } from "@/modules/ai/context/builder";
 import {
+  ALLOWED_CAPTURE_SOURCES,
   ALLOWED_DOCUMENT_TYPES,
+  type DocumentCaptureSource,
   type MedicalDocumentType,
   savePatientMedicalDocumentToVault,
   validateAndPrepareUploadFile,
@@ -64,6 +66,7 @@ export async function POST(request: Request) {
     let validatedUpload: ValidatedUploadPayload | null = null;
     let saveToVault = false;
     let documentType: MedicalDocumentType = "lab_report";
+    let captureSource: DocumentCaptureSource = "device_upload";
 
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
@@ -77,6 +80,13 @@ export async function POST(request: Request) {
         (ALLOWED_DOCUMENT_TYPES as readonly string[]).includes(rawDocType)
       ) {
         documentType = rawDocType as MedicalDocumentType;
+      }
+
+      const rawSource = String(formData.get("captureSource") || "device_upload");
+      if (
+        (ALLOWED_CAPTURE_SOURCES as readonly string[]).includes(rawSource)
+      ) {
+        captureSource = rawSource as DocumentCaptureSource;
       }
 
       const uploaded = formData.get("file");
@@ -147,6 +157,7 @@ export async function POST(request: Request) {
           actor,
           upload: validatedUpload,
           documentType,
+          captureSource,
           aiSummary: `${result.headline}\n\n${result.summary}`,
         });
         savedToVault = vaultResult.saved;

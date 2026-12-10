@@ -34,7 +34,8 @@ export default async function AdminDashboardPage() {
           </h1>
           <p className="max-w-2xl text-pretty text-sm text-slate-600">
             Review provider credentials, oversee platform settlements and admin
-            permissions, and monitor de-identified AI safety and audit trails.
+            permissions, and monitor de-identified clinical safety and audit
+            trails.
           </p>
         </div>
 
@@ -50,7 +51,7 @@ export default async function AdminDashboardPage() {
           </div>
           <div className="sm:px-6">
             <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
-              AI Safety Events
+              Safety Events
             </dt>
             <dd className="tabular-nums mt-1 text-2xl font-semibold text-slate-950">
               {snapshot.aiSafetyEvents.length}

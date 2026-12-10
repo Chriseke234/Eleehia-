@@ -5,16 +5,11 @@ import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
-  FileImage,
   FileText,
   HelpCircle,
   Lock,
-  Paperclip,
   Send,
   ShieldAlert,
-  Sparkles,
-  UploadCloud,
-  X,
 } from "lucide-react";
 import type { EleehiaAIResponse } from "@/modules/ai/engine";
 import { Badge } from "@/components/ui/badge";
@@ -27,23 +22,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ProvenanceBadge } from "@/components/shared/provenance-badge";
-
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
-const ACCEPTED_MIMES = [
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
-
-const DOCUMENT_TYPE_OPTIONS = [
-  { value: "lab_report", label: "Lab Report" },
-  { value: "prescription", label: "Prescription" },
-  { value: "imaging_report", label: "Imaging / Scan Report" },
-  { value: "discharge_summary", label: "Discharge Summary" },
-  { value: "immunisation_card", label: "Immunisation Card" },
-  { value: "other", label: "Other Medical Document" },
-] as const;
+import {
+  type AttachedMedicalDocument,
+  formatDocumentFileSize,
+  MedicalDocumentCapture,
+} from "@/components/patient/medical-document-capture";
 
 const QUICK_PROMPTS = [
   "My lab result shows Haemoglobin 10.4 g/dL, Fasting Glucose 118 mg/dL, Creatinine 1.5 mg/dL, and LDL 138 mg/dL. Explain these.",
@@ -51,12 +34,6 @@ const QUICK_PROMPTS = [
   "Can I take Lisinopril or Ibuprofen during pregnancy?",
   "What should someone with Sickle Cell genotype SS watch out for?",
 ];
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export function EleehiaAIPanel({
   defaultMode = "companion",
@@ -72,74 +49,86 @@ export function EleehiaAIPanel({
   );
   const [message, setMessage] = React.useState(initialText);
   const [includeMyRecords, setIncludeMyRecords] = React.useState(false);
-  const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [attachedDoc, setAttachedDoc] =
+    React.useState<AttachedMedicalDocument | null>(null);
   const [saveToVault, setSaveToVault] = React.useState(false);
   const [documentType, setDocumentType] = React.useState<string>("lab_report");
-  const [isDragging, setIsDragging] = React.useState(false);
+  const [documentTitle, setDocumentTitle] = React.useState<string>("");
   const [loading, setLoading] = React.useState(false);
+  const [savingVaultOnly, setSavingVaultOnly] = React.useState(false);
+  const [vaultSavedNotice, setVaultSavedNotice] = React.useState<string | null>(
+    null
+  );
   const [error, setError] = React.useState<string | null>(null);
   const [response, setResponse] = React.useState<EleehiaAIResponse | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-
-  React.useEffect(() => {
-    if (!selectedFile || !selectedFile.type.startsWith("image/")) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(selectedFile);
-    setPreviewUrl(url);
-    return () => {
-      URL.revokeObjectURL(url);
-    };
-  }, [selectedFile]);
-
-  function handleFileSelection(file: File | null | undefined) {
-    setError(null);
-    if (!file) return;
-
-    if (!ACCEPTED_MIMES.includes(file.type)) {
-      setError(
-        "Unsupported file format. Please upload a PDF, JPG, PNG, or WebP file."
-      );
-      return;
-    }
-
-    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
-      setError("File must be smaller than 10 MB.");
-      return;
-    }
-
-    setSelectedFile(file);
-  }
 
   function clearSelectedFile() {
-    setSelectedFile(null);
+    setAttachedDoc(null);
     setSaveToVault(false);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+    setDocumentTitle("");
+  }
+
+  async function handleSaveDirectlyToVault() {
+    if (!attachedDoc) return;
+    setError(null);
+    setVaultSavedNotice(null);
+    setSavingVaultOnly(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", attachedDoc.file);
+      formData.append("documentType", documentType);
+      formData.append("captureSource", attachedDoc.captureSource);
+      if (documentTitle.trim()) {
+        formData.append("title", documentTitle.trim());
+      }
+
+      const res = await fetch("/api/patient/documents", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to save this medical report right now.");
+        return;
+      }
+
+      setVaultSavedNotice(
+        data.notice || "Saved privately to your Medical Documents vault."
+      );
+      clearSelectedFile();
+      if (onDocumentSaved) {
+        onDocumentSaved();
+      }
+    } catch {
+      setError("Network error while saving your medical document.");
+    } finally {
+      setSavingVaultOnly(false);
     }
   }
 
   async function submitPrompt(
     promptText: string,
     activeMode = mode,
-    attachedFile: File | null = selectedFile
+    attached: AttachedMedicalDocument | null = attachedDoc
   ) {
     setError(null);
+    setVaultSavedNotice(null);
     setLoading(true);
 
     try {
       let res: Response;
 
-      if (attachedFile) {
+      if (attached) {
         const formData = new FormData();
         formData.append("mode", activeMode);
         formData.append("message", promptText.trim());
         formData.append("includeMyRecords", String(includeMyRecords));
         formData.append("saveToVault", String(saveToVault));
         formData.append("documentType", documentType);
-        formData.append("file", attachedFile);
+        formData.append("captureSource", attached.captureSource);
+        formData.append("file", attached.file);
 
         res = await fetch("/api/ai/companion", {
           method: "POST",
@@ -159,7 +148,7 @@ export function EleehiaAIPanel({
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Unable to get Eleehia AI response.");
+        setError(data.error || "Unable to process your request right now.");
         setLoading(false);
         return;
       }
@@ -171,7 +160,7 @@ export function EleehiaAIPanel({
         onDocumentSaved();
       }
     } catch {
-      setError("Network error while contacting Eleehia AI.");
+      setError("Network error while processing your request.");
     } finally {
       setLoading(false);
     }
@@ -179,18 +168,12 @@ export function EleehiaAIPanel({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!message.trim() && !selectedFile) return;
-    void submitPrompt(message, mode, selectedFile);
+    if (!message.trim() && !attachedDoc) return;
+    void submitPrompt(message, mode, attachedDoc);
   }
 
-  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    setIsDragging(false);
-    const droppedFile = e.dataTransfer.files?.[0];
-    handleFileSelection(droppedFile);
-  }
-
-  const canSubmit = Boolean(message.trim() || selectedFile) && !loading;
+  const busy = loading || savingVaultOnly;
+  const canSubmit = Boolean(message.trim() || attachedDoc) && !busy;
 
   return (
     <div className="space-y-6">
@@ -198,21 +181,18 @@ export function EleehiaAIPanel({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <Badge variant="ai">
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  Evidence-Based Health Guide
-                </Badge>
-              </div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
+                Evidence-Based Health Guide
+              </p>
               <CardTitle>
                 {mode === "companion"
                   ? "Ask a Health Question"
                   : "Understand a Lab Report or Prescription"}
               </CardTitle>
               <CardDescription>
-                Type your question, paste lab lines, or upload a medical
-                document or photo (PDF, JPG, PNG, WebP) for a clear
-                plain-English explanation.
+                Type your question, paste lab lines, upload a report from your
+                device, take a photo, or scan a paper document for a clear
+                plain-English explanation or private vault storage.
               </CardDescription>
             </div>
 
@@ -250,145 +230,33 @@ export function EleehiaAIPanel({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={
-                selectedFile
-                  ? "Optional: ask a specific question about your uploaded document or image..."
+                attachedDoc
+                  ? "Optional: ask a specific question about your uploaded or scanned document..."
                   : mode === "companion"
                     ? "Describe your question, symptom context, or medical term you want explained..."
-                    : "Paste lab result lines (e.g., Haemoglobin: 12.6 g/dL, Fasting Glucose: 92 mg/dL, LDL: 134 mg/dL) or upload a report below..."
+                    : "Paste lab result lines (e.g., Haemoglobin: 12.6 g/dL, Fasting Glucose: 92 mg/dL, LDL: 134 mg/dL) or upload/scan a report below..."
               }
               className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
             />
 
-            {/* Document & Image Upload Dropzone */}
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setIsDragging(true);
+            {/* Unified Device Upload, Camera Photo & Guided Document Scanner */}
+            <MedicalDocumentCapture
+              attached={attachedDoc}
+              onAttach={(doc) => {
+                setAttachedDoc(doc);
+                setVaultSavedNotice(null);
               }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={handleDrop}
-              className={`rounded-xl border border-dashed p-4 transition ${
-                isDragging
-                  ? "border-[#2E6B4E] bg-[#EAF3EE]/60"
-                  : "border-slate-300 bg-[#FAFBF9]"
-              }`}
-            >
-              <input
-                ref={fileInputRef}
-                id="eleehia-ai-file-upload"
-                type="file"
-                accept=".pdf,image/jpeg,image/png,image/webp"
-                onChange={(e) => handleFileSelection(e.target.files?.[0])}
-                className="sr-only"
-              />
-
-              {!selectedFile ? (
-                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#2E6B4E] shadow-2xs ring-1 ring-slate-200">
-                      <UploadCloud className="h-4 w-4" aria-hidden="true" />
-                    </div>
-                    <div className="space-y-0.5">
-                      <p className="text-xs font-semibold text-slate-800">
-                        Attach a medical document or photo (optional)
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        PDF, JPG, PNG, or WebP · up to 10 MB · Drag &amp; drop
-                        or browse from your device
-                      </p>
-                    </div>
-                  </div>
-
-                  <label
-                    htmlFor="eleehia-ai-file-upload"
-                    className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 transition hover:border-[#C6DFD2] hover:bg-[#EAF3EE]/50"
-                  >
-                    <Paperclip
-                      className="h-3.5 w-3.5 text-[#2E6B4E]"
-                      aria-hidden="true"
-                    />
-                    Choose File
-                  </label>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-[#C6DFD2] bg-white p-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      {previewUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={previewUrl}
-                          alt="Uploaded medical image preview"
-                          className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#EAF3EE] text-[#2E6B4E]">
-                          {selectedFile.type.startsWith("image/") ? (
-                            <FileImage className="h-5 w-5" aria-hidden="true" />
-                          ) : (
-                            <FileText className="h-5 w-5" aria-hidden="true" />
-                          )}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-slate-900">
-                          {selectedFile.name}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          {selectedFile.type === "application/pdf"
-                            ? "PDF Document"
-                            : "Image"}{" "}
-                          · {formatFileSize(selectedFile.size)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={clearSelectedFile}
-                      aria-label="Remove attached file"
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  {/* Patient choice: whether to save the uploaded file to private Supabase vault */}
-                  <div className="flex flex-col gap-3 rounded-xl border border-slate-200/80 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700 select-none">
-                      <input
-                        type="checkbox"
-                        checked={saveToVault}
-                        onChange={(e) => setSaveToVault(e.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
-                      />
-                      <span className="inline-flex items-center gap-1.5">
-                        <Lock
-                          className="h-3.5 w-3.5 text-[#2E6B4E]"
-                          aria-hidden="true"
-                        />
-                        Save this file privately to my Medical Documents vault
-                      </span>
-                    </label>
-
-                    {saveToVault && (
-                      <select
-                        aria-label="Document category"
-                        value={documentType}
-                        onChange={(e) => setDocumentType(e.target.value)}
-                        className="h-9 rounded-lg border border-slate-200 bg-[#FAFBF9] px-2.5 text-xs font-medium text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E]"
-                      >
-                        {DOCUMENT_TYPE_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+              onClear={clearSelectedFile}
+              onValidationError={setError}
+              documentType={documentType}
+              onDocumentTypeChange={setDocumentType}
+              saveToVault={saveToVault}
+              onSaveToVaultChange={setSaveToVault}
+              showVaultToggle={true}
+              title={documentTitle}
+              onTitleChange={setDocumentTitle}
+              showTitleInput={true}
+            />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
@@ -413,22 +281,42 @@ export function EleehiaAIPanel({
                   </Link>
                 </p>
               </div>
-              <Button
-                type="submit"
-                className="bg-[#2E6B4E] hover:bg-[#24553E]"
-                disabled={!canSubmit}
-              >
-                <Send className="h-4 w-4" aria-hidden="true" />
-                {loading
-                  ? selectedFile
-                    ? "Reading file..."
-                    : "Checking..."
-                  : selectedFile
-                    ? "Read & Explain"
-                    : "Explain"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {attachedDoc && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void handleSaveDirectlyToVault()}
+                    disabled={busy}
+                  >
+                    <Lock className="h-4 w-4 text-[#2E6B4E]" aria-hidden="true" />
+                    {savingVaultOnly ? "Saving..." : "Save to Vault Only"}
+                  </Button>
+                )}
+                <Button
+                  type="submit"
+                  className="bg-[#2E6B4E] hover:bg-[#24553E]"
+                  disabled={!canSubmit}
+                >
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  {loading
+                    ? attachedDoc
+                      ? "Reading file..."
+                      : "Checking..."
+                    : attachedDoc
+                      ? "Read & Explain"
+                      : "Explain"}
+                </Button>
+              </div>
             </div>
           </form>
+
+          {vaultSavedNotice && (
+            <div className="flex items-center gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE]/70 p-3 text-xs font-medium text-[#1D4E38]">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#2E6B4E]" aria-hidden="true" />
+              <span>{vaultSavedNotice}</span>
+            </div>
+          )}
 
           {error && (
             <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
@@ -478,7 +366,7 @@ export function EleehiaAIPanel({
                     aria-hidden="true"
                   />
                 ) : (
-                  <Sparkles
+                  <FileText
                     className="h-5 w-5 text-[#2E6B4E]"
                     aria-hidden="true"
                   />
@@ -500,7 +388,7 @@ export function EleehiaAIPanel({
                 <span className="inline-flex items-center gap-2 font-medium">
                   <FileText className="h-4 w-4 shrink-0 text-[#2E6B4E]" aria-hidden="true" />
                   Analysed file: {response.uploadedDocument.fileName} (
-                  {formatFileSize(response.uploadedDocument.sizeBytes)})
+                  {formatDocumentFileSize(response.uploadedDocument.sizeBytes)})
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[11px]">
                   <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

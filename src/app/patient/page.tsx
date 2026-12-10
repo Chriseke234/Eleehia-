@@ -8,7 +8,7 @@ import {
   FileText,
   Pill,
   ShieldCheck,
-  Sparkles,
+  Stethoscope,
   Upload,
   Users,
 } from "lucide-react";
@@ -84,7 +84,7 @@ export default async function PatientDashboardPage() {
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#2E6B4E] px-4 text-sm font-medium text-white shadow-xs transition-colors duration-150 hover:bg-[#24553E]"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
-              Upload Report for AI
+              Upload Medical Report
             </Link>
             <Link
               href="/patient/appointments"
@@ -323,7 +323,7 @@ export default async function PatientDashboardPage() {
                 className="flex items-center justify-between px-5 py-3.5 transition-colors duration-150 hover:bg-[#FAFBF9]"
               >
                 <div className="flex items-center gap-3">
-                  <Sparkles
+                  <Stethoscope
                     className="h-4 w-4 shrink-0 text-[#2E6B4E]"
                     aria-hidden="true"
                   />

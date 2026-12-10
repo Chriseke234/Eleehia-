@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 
 export function AppointmentsManager({
   initialAppointments,
@@ -108,41 +109,41 @@ export function AppointmentsManager({
                   <label className="text-xs font-semibold text-slate-700">
                     Verified Clinician
                   </label>
-                  <select
+                  <SelectDropdown
+                    ariaLabel="Verified Clinician"
                     value={doctorId}
-                    onChange={(e) => setDoctorId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
-                  >
-                    {doctors.map((doc) => (
-                      <option key={doc.id} value={doc.id}>
-                        {doc.fullName} — {doc.specialty}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setDoctorId}
+                    options={doctors.map((doc) => ({
+                      value: doc.id,
+                      label: doc.fullName,
+                      description: doc.specialty,
+                    }))}
+                  />
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700">
                     Visit Type
                   </label>
-                  <select
+                  <SelectDropdown
+                    ariaLabel="Visit Type"
                     value={appointmentType}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       setAppointmentType(
-                        e.target.value as
+                        val as
                           | "in_person"
                           | "telehealth"
                           | "follow_up"
                           | "antenatal"
                       )
                     }
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
-                  >
-                    <option value="in_person">In-Person Hospital Visit</option>
-                    <option value="telehealth">Telehealth Video</option>
-                    <option value="follow_up">Follow-Up Review</option>
-                    <option value="antenatal">Antenatal Care</option>
-                  </select>
+                    options={[
+                      { value: "in_person", label: "In-Person Hospital Visit" },
+                      { value: "telehealth", label: "Telehealth Video" },
+                      { value: "follow_up", label: "Follow-Up Review" },
+                      { value: "antenatal", label: "Antenatal Care" },
+                    ]}
+                  />
                 </div>
               </div>
 

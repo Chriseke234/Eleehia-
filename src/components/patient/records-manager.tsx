@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 
 export function RecordsManager({
   initialRecords,
@@ -159,16 +160,17 @@ export function RecordsManager({
                   <label className="text-xs font-semibold text-slate-700">
                     Category
                   </label>
-                  <select
+                  <SelectDropdown
+                    ariaLabel="Record category"
                     value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
-                  >
-                    <option value="allergy">Allergy</option>
-                    <option value="medical_history">Medical History</option>
-                    <option value="immunisation">Immunisation</option>
-                    <option value="maternal">Maternal Note</option>
-                  </select>
+                    onChange={setCategory}
+                    options={[
+                      { value: "allergy", label: "Allergy" },
+                      { value: "medical_history", label: "Medical History" },
+                      { value: "immunisation", label: "Immunisation" },
+                      { value: "maternal", label: "Maternal Note" },
+                    ]}
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-slate-700">

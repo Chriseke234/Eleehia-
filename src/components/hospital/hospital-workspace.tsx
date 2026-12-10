@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  Activity,
   Building2,
   CheckCircle2,
   CreditCard,
@@ -9,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   Settings,
-  Sparkles,
   Users,
 } from "lucide-react";
 import type {
@@ -191,7 +191,7 @@ export function HospitalWorkspace({
             <CardContent className="space-y-3 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#2E6B4E]">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
                   Facility Operations Assistant
                 </p>
                 <span className="text-[11px] text-slate-500">

@@ -1,11 +1,20 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   type AllowedDocumentMime,
+  createShortLivedDocumentUrl,
   validateMedicalDocumentUpload,
 } from "@/lib/security/document-guard";
 import { recordAuditEvent } from "@/lib/security/audit";
 import type { LLMAttachment } from "@/modules/ai/types";
 import type { AuthenticatedActor } from "@/types/domain";
+
+export const ALLOWED_CAPTURE_SOURCES = [
+  "device_upload",
+  "camera_photo",
+  "document_scan",
+] as const;
+
+export type DocumentCaptureSource = (typeof ALLOWED_CAPTURE_SOURCES)[number];
 
 export const ALLOWED_DOCUMENT_TYPES = [
   "lab_report",
@@ -83,14 +92,21 @@ export async function savePatientMedicalDocumentToVault(params: {
   actor: AuthenticatedActor;
   upload: ValidatedUploadPayload;
   documentType: MedicalDocumentType;
-  aiSummary: string;
-}): Promise<{ saved: boolean; documentId?: string; notice?: string }> {
+  aiSummary?: string;
+  title?: string;
+  captureSource?: DocumentCaptureSource;
+}): Promise<{
+  saved: boolean;
+  documentId?: string;
+  title?: string;
+  notice?: string;
+}> {
   const supabase = await createSupabaseServerClient();
   if (!supabase) {
     return {
       saved: false,
       notice:
-        "Supabase storage is not configured in this environment, so the file was analysed without being saved.",
+        "Supabase storage is not configured in this environment, so the file could not be saved.",
     };
   }
 
@@ -104,7 +120,7 @@ export async function savePatientMedicalDocumentToVault(params: {
     return {
       saved: false,
       notice:
-        "File was analysed, but no patient vault profile was found to store it.",
+        "No patient vault profile was found to store this medical document.",
     };
   }
 
@@ -121,15 +137,20 @@ export async function savePatientMedicalDocumentToVault(params: {
     return {
       saved: false,
       notice:
-        "File was analysed, but could not be saved to your private vault right now.",
+        "Could not save the file to your private vault right now. Please try again.",
     };
   }
 
-  const title = params.upload.sanitizedFileName
-    .replace(/\.[^.]+$/, "")
-    .replace(/[_-]+/g, " ")
-    .trim()
-    .slice(0, 120) || "Uploaded Medical Document";
+  const fallbackTitle =
+    params.upload.sanitizedFileName
+      .replace(/\.[^.]+$/, "")
+      .replace(/[_-]+/g, " ")
+      .trim()
+      .slice(0, 120) || "Uploaded Medical Document";
+
+  const title = params.title?.trim().slice(0, 120) || fallbackTitle;
+  const trimmedAiSummary = params.aiSummary?.trim() || null;
+  const captureSource = params.captureSource ?? "device_upload";
 
   const { data: insertedDoc, error: dbError } = await supabase
     .from("medical_documents")
@@ -143,8 +164,8 @@ export async function savePatientMedicalDocumentToVault(params: {
       file_size_bytes: params.upload.sizeBytes,
       provenance: "patient_submitted",
       uploaded_by_user_id: params.actor.userId,
-      ai_summary: params.aiSummary.slice(0, 4000),
-      ai_extracted_at: new Date().toISOString(),
+      ai_summary: trimmedAiSummary ? trimmedAiSummary.slice(0, 4000) : null,
+      ai_extracted_at: trimmedAiSummary ? new Date().toISOString() : null,
     })
     .select("id")
     .maybeSingle();
@@ -155,19 +176,24 @@ export async function savePatientMedicalDocumentToVault(params: {
     return {
       saved: false,
       notice:
-        "File was analysed, but saving document metadata to your vault failed.",
+        "Saving document metadata to your vault failed. Please try again.",
     };
   }
 
   await recordAuditEvent({
     actorUserId: params.actor.userId,
     patientId: String(patientRow.id),
-    action: "medical_document.uploaded_for_ai",
+    action: trimmedAiSummary
+      ? "medical_document.uploaded_for_ai"
+      : "medical_document.uploaded_to_vault",
     resourceType: "medical_document",
     resourceId: insertedDoc?.id ? String(insertedDoc.id) : undefined,
-    accessContext: "patient_document_ai_upload",
+    accessContext: trimmedAiSummary
+      ? "patient_document_ai_upload"
+      : "patient_direct_vault_upload",
     metadata: {
       documentType: params.documentType,
+      captureSource,
       mimeType: params.upload.mimeType,
       sizeBytes: params.upload.sizeBytes,
     },
@@ -176,6 +202,79 @@ export async function savePatientMedicalDocumentToVault(params: {
   return {
     saved: true,
     documentId: insertedDoc?.id ? String(insertedDoc.id) : undefined,
+    title,
     notice: "Saved privately to your Medical Documents vault.",
+  };
+}
+
+/**
+ * Generates a short-lived signed URL (120s) for a medical document owned by
+ * the authenticated patient. Enforces strict ownership and records an audit event.
+ */
+export async function getPatientDocumentSignedUrl(params: {
+  actor: AuthenticatedActor;
+  documentId: string;
+}): Promise<
+  | { ok: true; signedUrl: string; title: string; mimeType: string }
+  | { ok: false; status: number; error: string }
+> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return {
+      ok: false,
+      status: 503,
+      error: "Document storage is not configured in this environment.",
+    };
+  }
+
+  const { data: patientRow } = await supabase
+    .from("patients")
+    .select("id")
+    .eq("user_id", params.actor.userId)
+    .maybeSingle();
+
+  if (!patientRow?.id) {
+    return { ok: false, status: 404, error: "Patient vault not found." };
+  }
+
+  const { data: docRow } = await supabase
+    .from("medical_documents")
+    .select("id, title, storage_path, mime_type")
+    .eq("id", params.documentId)
+    .eq("patient_id", patientRow.id)
+    .maybeSingle();
+
+  if (!docRow?.storage_path) {
+    return { ok: false, status: 404, error: "Medical document not found." };
+  }
+
+  const signed = await createShortLivedDocumentUrl({
+    storagePath: String(docRow.storage_path),
+    expiresInSeconds: 120,
+  });
+
+  if (!signed.ok || !signed.signedUrl) {
+    return {
+      ok: false,
+      status: 500,
+      error: signed.error ?? "Unable to generate secure document link.",
+    };
+  }
+
+  await recordAuditEvent({
+    actorUserId: params.actor.userId,
+    actorRole: "patient",
+    patientId: String(patientRow.id),
+    action: "medical_document.viewed",
+    resourceType: "medical_document",
+    resourceId: String(docRow.id),
+    accessContext: "patient_self",
+  });
+
+  return {
+    ok: true,
+    signedUrl: signed.signedUrl,
+    title: String(docRow.title || "Medical Document"),
+    mimeType: String(docRow.mime_type || "application/octet-stream"),
   };
 }

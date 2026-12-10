@@ -1,8 +1,8 @@
 import {
   Building2,
+  FileText,
   Link2,
   ShieldCheck,
-  Sparkles,
   UserCheck,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ const PROVENANCE_META: Record<
   RecordProvenance,
   {
     label: string;
-    variant: "default" | "info" | "secondary" | "ai" | "warning";
+    variant: "default" | "info" | "secondary" | "warning";
     Icon: typeof ShieldCheck;
   }
 > = {
@@ -32,9 +32,9 @@ const PROVENANCE_META: Record<
     Icon: UserCheck,
   },
   ai_extracted: {
-    label: "Health Guide Summary",
-    variant: "ai",
-    Icon: Sparkles,
+    label: "Report Summary",
+    variant: "secondary",
+    Icon: FileText,
   },
   external_imported: {
     label: "Linked Clinic Record",

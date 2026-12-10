@@ -8,7 +8,6 @@ import {
   FileText,
   Pill,
   ShieldCheck,
-  Sparkles,
   Stethoscope,
 } from "lucide-react";
 import type {
@@ -29,6 +28,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 import { ProvenanceBadge } from "@/components/shared/provenance-badge";
 import { WorkspaceTabs } from "@/components/shared/workspace-tabs";
 import { DoctorPracticeAndAffiliations } from "@/components/professional/doctor-practice-and-affiliations";
@@ -291,10 +291,6 @@ export function ProfessionalWorkspace({
                           </span>
                         </CardDescription>
                       </div>
-                      <Badge variant="ai">
-                        <Sparkles className="h-3 w-3" aria-hidden="true" />
-                        AI SOAP Assist
-                      </Badge>
                     </div>
                   </CardHeader>
                   <CardContent className="pt-5">
@@ -325,7 +321,7 @@ export function ProfessionalWorkspace({
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <label className="text-xs font-semibold text-slate-700">
-                            Clinician Intake Notes (Optional for AI SOAP Draft)
+                            Clinician Intake Notes (Optional for SOAP Draft)
                           </label>
                           <Button
                             type="button"
@@ -338,8 +334,8 @@ export function ProfessionalWorkspace({
                             }
                             onClick={handleGenerateSOAP}
                           >
-                            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                            {aiLoading ? "Drafting SOAP..." : "Draft with Eleehia AI"}
+                            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                            {aiLoading ? "Drafting SOAP..." : "Generate SOAP Draft"}
                           </Button>
                         </div>
                         <textarea
@@ -355,7 +351,7 @@ export function ProfessionalWorkspace({
                         <div className="rounded-xl border border-[#C6DFD2] bg-[#EAF3EE]/50 p-3.5 space-y-1.5 text-xs text-[#1D4E38]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-semibold">
-                              AI Draft Ready — Clinician Review Required
+                              SOAP Draft Ready — Clinician Review Required
                             </span>
                             <ProvenanceBadge provenance={aiDraft.provenanceTag} />
                           </div>
@@ -494,17 +490,16 @@ export function ProfessionalWorkspace({
                         <label className="text-xs font-semibold text-slate-700">
                           Patient
                         </label>
-                        <select
+                        <SelectDropdown
+                          ariaLabel="Patient"
                           value={selectedPatient.patientId}
-                          onChange={(e) => setSelectedPatientId(e.target.value)}
-                          className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E]"
-                        >
-                          {patients.map((p) => (
-                            <option key={p.patientId} value={p.patientId}>
-                              {p.fullName} ({p.eleehiaHealthId})
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setSelectedPatientId}
+                          options={patients.map((p) => ({
+                            value: p.patientId,
+                            label: p.fullName,
+                            description: p.eleehiaHealthId,
+                          }))}
+                        />
                       </div>
                     )}
 

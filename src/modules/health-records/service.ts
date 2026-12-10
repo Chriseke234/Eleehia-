@@ -71,6 +71,7 @@ export interface PatientSnapshot {
     id: string;
     title: string;
     documentType: string;
+    mimeType?: string;
     sourceInstitution: string;
     uploadedAt: string;
     fileSizeLabel: string;
@@ -262,6 +263,7 @@ export async function getPatientSnapshot(
     id: d.id as string,
     title: d.title as string,
     documentType: (d.document_type as string).replace(/_/g, " "),
+    mimeType: (d.mime_type as string) || undefined,
     sourceInstitution: "Uploaded to Eleehia",
     uploadedAt: d.created_at as string,
     fileSizeLabel: `${Math.max(1, Math.round(Number(d.file_size_bytes || 0) / 1024))} KB`,

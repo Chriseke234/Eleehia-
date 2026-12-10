@@ -6,7 +6,6 @@ export interface WorkspaceNavItem {
   icon:
     | "layout-dashboard"
     | "file-heart"
-    | "sparkles"
     | "file-text"
     | "calendar"
     | "pill"
@@ -52,7 +51,7 @@ export const WORKSPACE_CONFIGS: Record<WorkspaceId, WorkspaceConfig> = {
     navItems: [
       { label: "Home", href: "/patient", icon: "layout-dashboard" },
       { label: "Health Records", href: "/patient/records", icon: "file-heart" },
-      { label: "Health Guide", href: "/patient/ai-companion", icon: "sparkles" },
+      { label: "Health Guide", href: "/patient/ai-companion", icon: "stethoscope" },
       { label: "Report Reader", href: "/patient/documents", icon: "file-text" },
       { label: "Appointments", href: "/patient/appointments", icon: "calendar" },
       { label: "Medications", href: "/patient/medications", icon: "pill" },

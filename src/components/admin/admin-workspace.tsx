@@ -310,7 +310,7 @@ export function AdminWorkspace({
       {activeTab === "audit" && (
         <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2 items-start">
-            {/* AI Safety Monitor */}
+            {/* Clinical Safety Monitor */}
             <Card id="ai-safety">
               <CardHeader className="border-b border-slate-100 pb-4">
                 <CardTitle className="flex items-center gap-2">
@@ -318,16 +318,17 @@ export function AdminWorkspace({
                     className="h-4 w-4 text-[#2E6B4E]"
                     aria-hidden="true"
                   />
-                  Eleehia AI Safety Monitor
+                  Clinical Safety Monitor
                 </CardTitle>
                 <CardDescription>
-                  De-identified safety guardrail triggers across Eleehia AI
+                  De-identified safety guardrail triggers across patient and
+                  clinical tools
                 </CardDescription>
               </CardHeader>
               <CardContent className="divide-y divide-slate-100 p-0">
                 {aiSafetyEvents.length === 0 ? (
                   <div className="p-6 text-xs text-slate-500">
-                    No AI safety events recorded.
+                    No safety events recorded.
                   </div>
                 ) : (
                   aiSafetyEvents.map((evt) => (

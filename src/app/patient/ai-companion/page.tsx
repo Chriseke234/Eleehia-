@@ -8,9 +8,9 @@ export default function PatientAICompanionPage() {
           Personal Health Guide
         </h1>
         <p className="mt-1 text-pretty text-sm text-slate-600">
-          Ask about symptoms, lab numbers, or medications — or upload a photo or
-          PDF of a medical report for a plain-English explanation and doctor
-          visit questions.
+          Ask about symptoms, lab numbers, or medications — or upload,
+          photograph, or scan a medical report for a plain-English explanation
+          and doctor visit questions.
         </p>
       </div>
 

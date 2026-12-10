@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 
 export function FamilyManager({
   initialMembers,
@@ -108,30 +109,36 @@ export function FamilyManager({
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <select
+                <SelectDropdown
+                  ariaLabel="Blood Group"
                   value={bloodGroup}
-                  onChange={(e) => setBloodGroup(e.target.value)}
-                  className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
-                >
-                  {["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-", "unknown"].map(
-                    (bg) => (
-                      <option key={bg} value={bg}>
-                        Blood Group: {bg}
-                      </option>
-                    )
-                  )}
-                </select>
-                <select
+                  onChange={setBloodGroup}
+                  options={[
+                    "O+",
+                    "O-",
+                    "A+",
+                    "A-",
+                    "B+",
+                    "B-",
+                    "AB+",
+                    "AB-",
+                    "unknown",
+                  ].map((bg) => ({
+                    value: bg,
+                    label: `Blood Group: ${bg}`,
+                  }))}
+                />
+                <SelectDropdown
+                  ariaLabel="Genotype"
                   value={genotype}
-                  onChange={(e) => setGenotype(e.target.value)}
-                  className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
-                >
-                  {["AA", "AS", "SS", "AC", "SC", "CC", "unknown"].map((g) => (
-                    <option key={g} value={g}>
-                      Genotype: {g}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setGenotype}
+                  options={["AA", "AS", "SS", "AC", "SC", "CC", "unknown"].map(
+                    (g) => ({
+                      value: g,
+                      label: `Genotype: ${g}`,
+                    })
+                  )}
+                />
               </div>
 
               <div className="flex justify-end gap-2">

@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 
 export function MaternalCheckinLogger({
   currentWeek,
@@ -109,19 +110,20 @@ export function MaternalCheckinLogger({
               <label className="text-xs font-semibold text-slate-700">
                 Baby Movements
               </label>
-              <select
+              <SelectDropdown
+                ariaLabel="Baby Movements"
                 value={fetalMovement}
-                onChange={(e) =>
+                onChange={(val) =>
                   setFetalMovement(
-                    e.target.value as "normal" | "reduced" | "not_applicable"
+                    val as "normal" | "reduced" | "not_applicable"
                   )
                 }
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm"
-              >
-                <option value="normal">Normal / Active</option>
-                <option value="reduced">Reduced (Needs Review)</option>
-                <option value="not_applicable">Too Early to Feel</option>
-              </select>
+                options={[
+                  { value: "normal", label: "Normal / Active" },
+                  { value: "reduced", label: "Reduced (Needs Review)" },
+                  { value: "not_applicable", label: "Too Early to Feel" },
+                ]}
+              />
             </div>
           </div>
 
