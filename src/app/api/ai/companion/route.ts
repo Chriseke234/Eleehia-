@@ -101,6 +101,16 @@ export async function POST(request: Request) {
         validatedUpload = prepared.payload;
       }
 
+      let conversationHistory: unknown;
+      const rawHistory = formData.get("conversationHistory");
+      if (typeof rawHistory === "string" && rawHistory.trim()) {
+        try {
+          conversationHistory = JSON.parse(rawHistory);
+        } catch {
+          conversationHistory = undefined;
+        }
+      }
+
       const effectiveMessage =
         rawMessage ||
         (validatedUpload
@@ -111,6 +121,7 @@ export async function POST(request: Request) {
         mode: rawMode,
         message: effectiveMessage,
         includeMyRecords,
+        ...(conversationHistory ? { conversationHistory } : {}),
       };
     } else {
       rawPayload = (await request.json()) as Record<string, unknown>;

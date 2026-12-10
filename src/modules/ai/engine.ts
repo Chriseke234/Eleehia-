@@ -15,6 +15,13 @@ import type {
  * - Automatic fallback to Engine A if any external LLM is unavailable or fails
  */
 
+export const conversationTurnSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string().trim().min(1).max(1500),
+});
+
+export type ConversationTurn = z.infer<typeof conversationTurnSchema>;
+
 export const aiCompanionRequestSchema = z.object({
   mode: z.enum(["companion", "document_reader"]),
   message: z
@@ -23,6 +30,7 @@ export const aiCompanionRequestSchema = z.object({
     .min(3, "Please enter a question, symptom description, or document text.")
     .max(6000, "Input is too long. Please keep it under 6,000 characters."),
   includeMyRecords: z.boolean().optional().default(false),
+  conversationHistory: z.array(conversationTurnSchema).max(8).optional(),
   patientContext: z
     .object({
       ageGroup: z.string().optional(),

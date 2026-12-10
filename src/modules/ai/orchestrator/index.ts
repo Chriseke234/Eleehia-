@@ -109,19 +109,35 @@ export async function orchestrateEleehiaAI(params: {
         sanitisedUserInput: preSafety.sanitisedInput || request.message,
         mode: request.mode,
         groundedContext,
+        conversationHistory: request.conversationHistory,
         attachments,
         providersOverride,
       });
 
       postSafetyViolations = llmResult.postSafetyViolations;
 
-      // Combine Engine A's verified structured findings/citations with Engine B's conversational & document reading clarity
+      // Preserve LLM findings for attachments AND for general text queries where
+      // Engine A only produced a generic clarification card.
+      const existingIsOnlyGenericFallback =
+        existingResponse.keyFindings.length === 1 &&
+        (existingResponse.keyFindings[0]?.label ===
+          "What Helps Clarify Your Question" ||
+          existingResponse.keyFindings[0]?.label ===
+            "What We Need to Read Your Report");
+
       const mergedFindings =
-        hasAttachments &&
         llmResult.keyFindings &&
-        llmResult.keyFindings.length > 0
+        llmResult.keyFindings.length > 0 &&
+        (hasAttachments || existingIsOnlyGenericFallback)
           ? llmResult.keyFindings
           : existingResponse.keyFindings;
+
+      const mergedSources = Array.from(
+        new Set([
+          ...(llmResult.evidenceSources ?? []),
+          ...existingResponse.evidenceSources,
+        ])
+      ).slice(0, 5);
 
       finalResponse = {
         ...existingResponse,
@@ -136,6 +152,7 @@ export async function orchestrateEleehiaAI(params: {
           llmResult.nextSteps && llmResult.nextSteps.length > 0
             ? llmResult.nextSteps
             : existingResponse.nextSteps,
+        evidenceSources: mergedSources,
         latencyMs: Date.now() - startedAt,
       };
 
