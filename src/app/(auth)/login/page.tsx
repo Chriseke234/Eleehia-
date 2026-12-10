@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, Lock, Mail, ShieldAlert } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { resolvePostAuthDestination } from "@/lib/security/auth-routing";
+import type { AppRole } from "@/types/domain";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,7 +18,6 @@ import {
 import { Input } from "@/components/ui/input";
 
 function LoginFormInner() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -28,7 +29,11 @@ function LoginFormInner() {
       ? "This account is currently suspended. Please contact Eleehia support."
       : searchParams.get("access") === "denied"
         ? "You were redirected because that workspace requires a different role."
-        : null;
+        : searchParams.get("error") === "auth_callback_failed"
+          ? "That verification or recovery link has expired. Please sign in or request a new link."
+          : searchParams.get("reset") === "success"
+            ? "Your password has been updated. Sign in with your new password."
+            : null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -43,18 +48,46 @@ function LoginFormInner() {
     }
 
     const { error: authError } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
 
-    setLoading(false);
     if (authError) {
+      setLoading(false);
       setError(authError.message);
       return;
     }
 
-    router.push("/patient");
-    router.refresh();
+    let roles: AppRole[] = ["patient"];
+    let fallbackHome = "/patient";
+    try {
+      const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
+      if (sessionRes.ok) {
+        const sessionData = (await sessionRes.json()) as {
+          authenticated?: boolean;
+          roles?: AppRole[];
+          homeRoute?: string;
+        };
+        if (sessionData.authenticated) {
+          if (Array.isArray(sessionData.roles) && sessionData.roles.length > 0) {
+            roles = sessionData.roles;
+          }
+          if (sessionData.homeRoute) {
+            fallbackHome = sessionData.homeRoute;
+          }
+        }
+      }
+    } catch {
+      // Fall back safely to default patient route
+    }
+
+    const destination = resolvePostAuthDestination({
+      next: searchParams.get("next"),
+      roles,
+      fallback: fallbackHome,
+    });
+
+    window.location.assign(destination);
   }
 
   return (
@@ -106,9 +139,17 @@ function LoginFormInner() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="password" className="text-xs font-semibold text-slate-700">
-              Password
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="password" className="text-xs font-semibold text-slate-700">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-[#2E6B4E] hover:text-[#1D4E38] hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <Lock
                 className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500"

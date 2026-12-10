@@ -8,12 +8,24 @@ import {
   ArrowRight,
   Building2,
   ChevronDown,
+  LayoutDashboard,
+  LogOut,
   Menu,
   Stethoscope,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { clearAllOfflineHealthData } from "@/lib/sync/offline-sync";
 import { cn } from "@/lib/utilities/format";
+import type { WorkspaceId } from "@/types/domain";
+
+interface PublicSessionState {
+  authenticated: boolean;
+  fullName?: string;
+  homeRoute?: string;
+  accessibleWorkspaces?: WorkspaceId[];
+}
 
 const PRIMARY_LINKS = [
   { label: "How It Works", href: "/#how-it-works" },
@@ -47,9 +59,73 @@ export function PublicNavbar() {
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [providersOpen, setProvidersOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
+  const [session, setSession] = React.useState<PublicSessionState | null>(null);
+  const [signingOut, setSigningOut] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuItemRefs = React.useRef<Array<HTMLAnchorElement | null>>([]);
+
+  const refreshSession = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/session", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as PublicSessionState;
+      setSession(data);
+    } catch {
+      // Non-fatal: keep public actions visible
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void refreshSession();
+
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      void refreshSession();
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [refreshSession]);
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    try {
+      await clearAllOfflineHealthData();
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+      setSession({ authenticated: false });
+      setMobileOpen(false);
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  function resolveProviderHref(defaultHref: string): string {
+    if (!session?.authenticated || !session.accessibleWorkspaces) {
+      return defaultHref;
+    }
+    if (
+      defaultHref === "/doctor/onboarding" &&
+      session.accessibleWorkspaces.includes("professional")
+    ) {
+      return "/doctor";
+    }
+    if (
+      defaultHref === "/hospital/onboarding" &&
+      session.accessibleWorkspaces.includes("hospital")
+    ) {
+      return "/hospital";
+    }
+    return defaultHref;
+  }
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -201,7 +277,7 @@ export function PublicNavbar() {
                           ref={(el) => {
                             menuItemRefs.current[idx] = el;
                           }}
-                          href={item.href}
+                          href={resolveProviderHref(item.href)}
                           role="menuitem"
                           onClick={() => setProvidersOpen(false)}
                           onKeyDown={(e) => {
@@ -244,21 +320,44 @@ export function PublicNavbar() {
           </div>
         </nav>
 
-        {/* Desktop Actions — Clear Visual Hierarchy */}
+        {/* Desktop Actions — Session-Aware Visual Hierarchy */}
         <div className="hidden items-center gap-3 md:flex">
-          <Link
-            href="/login"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors duration-150 hover:text-slate-950"
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/signup"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#2E6B4E] px-4 text-sm font-medium text-white shadow-xs transition-[background-color,transform] duration-150 ease-out hover:bg-[#24553E] active:scale-[0.98]"
-          >
-            Get Started
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+          {session?.authenticated ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                disabled={signingOut}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors duration-150 hover:bg-slate-100/80 hover:text-slate-950 cursor-pointer disabled:opacity-50"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+              </button>
+              <Link
+                href={session.homeRoute || "/patient"}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#2E6B4E] px-4 text-sm font-medium text-white shadow-xs transition-[background-color,transform] duration-150 ease-out hover:bg-[#24553E] active:scale-[0.98]"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Open Dashboard</span>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition-colors duration-150 hover:text-slate-950"
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/signup"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#2E6B4E] px-4 text-sm font-medium text-white shadow-xs transition-[background-color,transform] duration-150 ease-out hover:bg-[#24553E] active:scale-[0.98]"
+              >
+                Get Started
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Mobile Menu Trigger (44px touch target) */}
@@ -323,7 +422,7 @@ export function PublicNavbar() {
                   return (
                     <Link
                       key={item.href}
-                      href={item.href}
+                      href={resolveProviderHref(item.href)}
                       onClick={() => setMobileOpen(false)}
                       className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
                     >
@@ -339,20 +438,44 @@ export function PublicNavbar() {
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-slate-100 pt-4">
-              <Link
-                href="/login"
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-800 hover:bg-slate-50"
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/signup"
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex h-11 items-center justify-center rounded-lg bg-[#2E6B4E] text-sm font-medium text-white hover:bg-[#24553E]"
-              >
-                Get Started
-              </Link>
+              {session?.authenticated ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleSignOut()}
+                    disabled={signingOut}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-800 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    {signingOut ? "Signing out..." : "Sign out"}
+                  </button>
+                  <Link
+                    href={session.homeRoute || "/patient"}
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-[#2E6B4E] text-sm font-medium text-white hover:bg-[#24553E]"
+                  >
+                    <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                    Dashboard
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-800 hover:bg-slate-50"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/signup"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex h-11 items-center justify-center rounded-lg bg-[#2E6B4E] text-sm font-medium text-white hover:bg-[#24553E]"
+                  >
+                    Get Started
+                  </Link>
+                </>
+              )}
             </div>
           </nav>
         </div>

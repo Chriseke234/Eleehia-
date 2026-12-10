@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { getSupabaseEnv } from "./env";
+import { getAuthenticatedAuthPageRedirect } from "@/lib/security/auth-routing";
+import type { AppRole, AuthenticatedActor } from "@/types/domain";
 
 type CookieToSet = {
   name: string;
@@ -8,12 +10,24 @@ type CookieToSet = {
   options?: CookieOptions;
 };
 
+const AUTH_GATE_PATHS = new Set([
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/admin/login",
+  "/doctor/onboarding",
+  "/hospital/onboarding",
+]);
+
 /**
- * Refreshes Supabase Auth session cookies on incoming requests.
- * Gracefully passes through when Supabase env vars are not yet configured.
+ * Refreshes Supabase Auth session cookies on incoming requests so signed-in
+ * users stay signed in seamlessly across reloads and browser restarts.
+ * Also redirects already-signed-in users away from auth pages directly to
+ * their active workspace with zero login-form flash.
  */
 export async function updateSupabaseSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const refreshedCookies: CookieToSet[] = [];
 
   const { url, anonKey, configured } = getSupabaseEnv();
   if (!configured) {
@@ -30,13 +44,80 @@ export async function updateSupabaseSession(request: NextRequest) {
           request.cookies.set(name, value)
         );
         response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }: CookieToSet) =>
-          response.cookies.set(name, value, options)
-        );
+        cookiesToSet.forEach(({ name, value, options }: CookieToSet) => {
+          const mergedOptions: CookieOptions = {
+            ...options,
+            sameSite: options?.sameSite ?? "lax",
+            path: options?.path ?? "/",
+            secure:
+              options?.secure ?? process.env.NODE_ENV === "production",
+          };
+          refreshedCookies.push({ name, value, options: mergedOptions });
+          response.cookies.set(name, value, mergedOptions);
+        });
       },
     },
   });
 
-  await supabase.auth.getUser();
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const { pathname, searchParams } = request.nextUrl;
+    if (
+      user &&
+      AUTH_GATE_PATHS.has(pathname) &&
+      searchParams.get("status") !== "suspended"
+    ) {
+      const [{ data: profile }, { data: roleRows }] = await Promise.all([
+        supabase
+          .from("user_profiles")
+          .select("full_name, email, is_active")
+          .eq("id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", user.id)
+          .is("revoked_at", null),
+      ]);
+
+      const roles: AppRole[] =
+        roleRows && roleRows.length > 0
+          ? roleRows.map((r) => r.role as AppRole)
+          : ["patient"];
+
+      const actor: AuthenticatedActor = {
+        userId: user.id,
+        email: profile?.email ?? user.email ?? "",
+        fullName: profile?.full_name ?? "Eleehia Member",
+        roles,
+        accountStatus:
+          profile && profile.is_active === false ? "suspended" : "active",
+        organisations: [],
+      };
+
+      const redirectTarget = getAuthenticatedAuthPageRedirect({
+        actor,
+        pathname,
+        next: searchParams.get("next"),
+        status: searchParams.get("status"),
+      });
+
+      if (redirectTarget) {
+        const redirectResponse = NextResponse.redirect(
+          new URL(redirectTarget, request.url)
+        );
+        refreshedCookies.forEach(({ name, value, options }) =>
+          redirectResponse.cookies.set(name, value, options)
+        );
+        return redirectResponse;
+      }
+    }
+  } catch {
+    // Do not break navigation on transient auth refresh network errors
+  }
+
   return response;
 }

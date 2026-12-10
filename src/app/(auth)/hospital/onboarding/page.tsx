@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Building2,
@@ -25,7 +24,6 @@ import { Input } from "@/components/ui/input";
  * Tracks institutional verification and subscription selection separately.
  */
 export default function HospitalOnboardingPage() {
-  const router = useRouter();
   const [mode, setMode] = React.useState<"signin" | "apply">("signin");
   const [hospitalName, setHospitalName] = React.useState("");
   const [representativeName, setRepresentativeName] = React.useState("");
@@ -52,25 +50,25 @@ export default function HospitalOnboardingPage() {
 
     if (mode === "signin") {
       const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
-      setLoading(false);
       if (signInError) {
+        setLoading(false);
         setError(signInError.message);
         return;
       }
-      router.push("/hospital");
-      router.refresh();
+      window.location.assign("/hospital");
       return;
     }
 
-    const { error: signUpError } = await supabase.auth.signUp({
-      email,
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email: email.trim(),
       password,
       options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/hospital`,
         data: {
-          full_name: representativeName,
+          full_name: representativeName.trim(),
           onboarding_track: "hospital_institution",
           hospital_name: hospitalName,
           registration_number: registrationNumber,
@@ -79,12 +77,18 @@ export default function HospitalOnboardingPage() {
       },
     });
 
-    setLoading(false);
     if (signUpError) {
+      setLoading(false);
       setError(signUpError.message);
       return;
     }
 
+    if (data.session) {
+      window.location.assign("/hospital");
+      return;
+    }
+
+    setLoading(false);
     setStatusMessage(
       "Hospital application submitted. Confirm your email address; our team will verify your facility credentials and activate your isolated hospital workspace and subscription plan."
     );

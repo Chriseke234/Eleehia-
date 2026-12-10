@@ -13,6 +13,9 @@ const SENSITIVE_PATH_PREFIXES = [
   "/admin",
   "/login",
   "/signup",
+  "/auth",
+  "/forgot-password",
+  "/reset-password",
 ];
 
 const PUBLIC_CACHEABLE_API_PREFIXES = ["/api/discovery"];

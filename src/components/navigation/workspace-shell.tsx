@@ -37,6 +37,7 @@ import {
 } from "@/config/workspaces";
 import type { AuthenticatedActor, WorkspaceId } from "@/types/domain";
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { AuthSessionSync } from "@/components/shared/auth-session-sync";
 import { RealtimeSyncStatus } from "@/components/shared/realtime-sync-provider";
 import {
   AnimatedMobileDrawer,
@@ -391,6 +392,7 @@ export function WorkspaceShell({
             </div>
 
             <div className="flex items-center gap-2">
+              <AuthSessionSync />
               <RealtimeSyncStatus />
               {workspaceId === "patient" && (
                 <Link

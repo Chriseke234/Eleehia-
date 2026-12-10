@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   CheckCircle2,
@@ -26,7 +25,6 @@ import { Input } from "@/components/ui/input";
  * doctors submitting their credentials for verification.
  */
 export default function DoctorOnboardingPage() {
-  const router = useRouter();
   const [mode, setMode] = React.useState<"signin" | "register">("signin");
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -53,25 +51,25 @@ export default function DoctorOnboardingPage() {
 
     if (mode === "signin") {
       const { error: signInError } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
-      setLoading(false);
       if (signInError) {
+        setLoading(false);
         setError(signInError.message);
         return;
       }
-      router.push("/doctor");
-      router.refresh();
+      window.location.assign("/doctor");
       return;
     }
 
-    const { error: signUpError } = await supabase.auth.signUp({
-      email,
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email: email.trim(),
       password,
       options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/doctor`,
         data: {
-          full_name: fullName,
+          full_name: fullName.trim(),
           onboarding_track: "independent_doctor",
           specialty,
           license_number: licenseNumber,
@@ -80,12 +78,18 @@ export default function DoctorOnboardingPage() {
       },
     });
 
-    setLoading(false);
     if (signUpError) {
+      setLoading(false);
       setError(signUpError.message);
       return;
     }
 
+    if (data.session) {
+      window.location.assign("/doctor");
+      return;
+    }
+
+    setLoading(false);
     setStatusMessage(
       "Application received. Confirm your email address, and our verification desk will review your medical credentials before activating your independent doctor workspace."
     );

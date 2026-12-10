@@ -42,25 +42,32 @@ export default function SignupPage() {
       return;
     }
 
-    const { error: signUpError } = await supabase.auth.signUp({
-      email,
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email: email.trim(),
       password,
       options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/patient`,
         data: {
-          full_name: fullName,
+          full_name: fullName.trim(),
           requested_role: "patient",
         },
       },
     });
 
-    setLoading(false);
     if (signUpError) {
+      setLoading(false);
       setError(signUpError.message);
       return;
     }
 
+    if (data.session) {
+      window.location.assign("/patient");
+      return;
+    }
+
+    setLoading(false);
     setStatusMessage(
-      "Your personal health account is ready. Please check your email inbox to confirm your address before signing in."
+      "Your personal health account is ready. Please check your email inbox to confirm your address — the link will sign you in automatically."
     );
   }
 
