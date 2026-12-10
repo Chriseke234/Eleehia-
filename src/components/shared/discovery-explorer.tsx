@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { SelectDropdown } from "@/components/ui/select-dropdown";
 
 interface DiscoveryExplorerProps {
   initialInstitutions: DiscoveryHospital[];
@@ -76,28 +77,32 @@ export function DiscoveryExplorer({
               />
             </div>
 
-            <select
-              aria-label="Filter by state"
-              value={stateFilter}
-              onChange={(e) => setStateFilter(e.target.value)}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 md:col-span-3"
-            >
-              <option value="all">All States (Nigeria)</option>
-              <option value="lagos">Lagos</option>
-              <option value="fct abuja">FCT Abuja</option>
-            </select>
+            <div className="md:col-span-3">
+              <SelectDropdown
+                ariaLabel="Filter by state"
+                value={stateFilter}
+                onChange={setStateFilter}
+                options={[
+                  { value: "all", label: "All States (Nigeria)" },
+                  { value: "lagos", label: "Lagos" },
+                  { value: "fct abuja", label: "FCT Abuja" },
+                ]}
+              />
+            </div>
 
-            <select
-              aria-label="Filter by facility type"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 md:col-span-3"
-            >
-              <option value="all">All Facility Types</option>
-              <option value="hospital">Hospitals &amp; Clinics</option>
-              <option value="laboratory">Diagnostic Laboratories</option>
-              <option value="pharmacy">Pharmacies</option>
-            </select>
+            <div className="md:col-span-3">
+              <SelectDropdown
+                ariaLabel="Filter by facility type"
+                value={typeFilter}
+                onChange={setTypeFilter}
+                options={[
+                  { value: "all", label: "All Facility Types" },
+                  { value: "hospital", label: "Hospitals & Clinics" },
+                  { value: "laboratory", label: "Diagnostic Laboratories" },
+                  { value: "pharmacy", label: "Pharmacies" },
+                ]}
+              />
+            </div>
           </div>
         </CardContent>
       </Card>

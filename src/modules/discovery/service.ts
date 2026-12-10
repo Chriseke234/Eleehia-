@@ -21,6 +21,13 @@ const DEFAULT_FACILITY_IMAGES: Record<string, string> = {
 const DEFAULT_DOCTOR_IMAGE =
   "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=800&q=80";
 
+const REMOVED_DEMO_ORG_SLUGS = new Set([
+  "lagoon-crest-specialist-hospital",
+  "zankli-annex-abuja",
+  "clina-lancet-ikeja",
+  "medplus-yaba",
+]);
+
 export async function getLiveDiscoveryCatalog(params?: {
   query?: string;
   state?: string;
@@ -48,7 +55,9 @@ export async function getLiveDiscoveryCatalog(params?: {
       .order("created_at", { ascending: false }),
   ]);
 
-  let institutions: DiscoveryHospital[] = (orgRows ?? []).map((row) => {
+  let institutions: DiscoveryHospital[] = (orgRows ?? [])
+    .filter((row) => !REMOVED_DEMO_ORG_SLUGS.has(String(row.slug ?? "")))
+    .map((row) => {
     const orgType = (row.org_type as DiscoveryHospital["orgType"]) || "hospital";
     const enabledModules = (row.enabled_modules as Record<string, boolean>) ?? {};
     return {

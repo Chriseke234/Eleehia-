@@ -43,8 +43,8 @@ export default async function PatientPrivacyPage() {
               </p>
               <p className="text-xs leading-relaxed text-slate-600">
                 Review how Eleehia uses browser cookies and external services
-                such as Supabase and optional AI providers, or update your
-                cookie choices anytime.
+                such as Supabase and optional document explanation partners, or
+                update your cookie choices anytime.
               </p>
               <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
                 <Link

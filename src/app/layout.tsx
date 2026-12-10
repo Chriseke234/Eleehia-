@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     template: "%s | Eleehia",
   },
   description:
-    "Unified, AI-powered healthcare ecosystem connecting patients, doctors, hospitals, laboratories, and pharmacies across Nigeria and beyond.",
+    "Unified healthcare ecosystem connecting patients, doctors, hospitals, laboratories, and pharmacies across Nigeria and beyond.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

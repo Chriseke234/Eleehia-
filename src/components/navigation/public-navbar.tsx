@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   Building2,
@@ -47,6 +48,8 @@ export function PublicNavbar() {
   const [providersOpen, setProvidersOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const menuItemRefs = React.useRef<Array<HTMLAnchorElement | null>>([]);
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -135,61 +138,109 @@ export function PublicNavbar() {
             );
           })}
 
-          {/* Grouped "For Providers" Menu */}
+          {/* Grouped "For Providers" Menu — Impeccable craft */}
           <div ref={dropdownRef} className="relative">
             <button
+              ref={triggerRef}
               type="button"
               onClick={() => setProvidersOpen((prev) => !prev)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setProvidersOpen(true);
+                  requestAnimationFrame(() => menuItemRefs.current[0]?.focus());
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setProvidersOpen(true);
+                  requestAnimationFrame(() =>
+                    menuItemRefs.current[PROVIDER_LINKS.length - 1]?.focus()
+                  );
+                }
+              }}
               aria-expanded={providersOpen}
               aria-haspopup="menu"
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-150 cursor-pointer",
+                "inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E] focus-visible:ring-offset-1 cursor-pointer",
                 providersOpen
-                  ? "bg-slate-100/80 text-slate-950"
-                  : "text-slate-600 hover:bg-slate-100/70 hover:text-slate-950"
+                  ? "border-[#C6DFD2] bg-[#EAF3EE]/70 text-[#1D4E38] shadow-[0_0_0_3px_rgba(46,107,78,0.08)]"
+                  : "border-transparent text-slate-600 hover:bg-slate-100/80 hover:text-slate-950"
               )}
             >
               <span>For Providers</span>
               <ChevronDown
                 className={cn(
-                  "h-3.5 w-3.5 text-slate-500 transition-transform duration-150 ease-out",
-                  providersOpen && "rotate-180 text-slate-900"
+                  "h-3.5 w-3.5 transition-transform duration-200 ease-out",
+                  providersOpen
+                    ? "rotate-180 text-[#2E6B4E]"
+                    : "text-slate-400"
                 )}
                 aria-hidden="true"
               />
             </button>
 
-            {providersOpen && (
-              <div
-                role="menu"
-                className="absolute left-0 mt-2 w-72 rounded-xl border border-slate-200/90 bg-white p-1.5 shadow-lg shadow-slate-950/5"
-              >
-                {PROVIDER_LINKS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      role="menuitem"
-                      onClick={() => setProvidersOpen(false)}
-                      className="flex items-start gap-3 rounded-lg p-2.5 transition-colors duration-150 hover:bg-[#FAFBF9] group"
-                    >
-                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF3EE] text-[#1D4E38] transition-colors duration-150 group-hover:bg-[#2E6B4E] group-hover:text-white">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-slate-900">
-                          {item.label}
-                        </span>
-                        <span className="block text-xs leading-snug text-slate-600">
-                          {item.description}
-                        </span>
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
+            <AnimatePresence>
+              {providersOpen && (
+                <motion.div
+                  role="menu"
+                  aria-label="Care provider portals"
+                  initial={{ opacity: 0, y: -4, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.98 }}
+                  transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                  className="absolute left-0 mt-2 w-80 origin-top rounded-2xl border border-slate-200/95 bg-white p-1.5 shadow-[0_16px_36px_-10px_rgba(15,23,42,0.14),0_4px_12px_-4px_rgba(15,23,42,0.06)] ring-1 ring-slate-950/[0.03]"
+                >
+                  <p className="px-3 pb-1.5 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                    Care Provider Portals
+                  </p>
+                  <div className="space-y-0.5">
+                    {PROVIDER_LINKS.map((item, idx) => {
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.href}
+                          ref={(el) => {
+                            menuItemRefs.current[idx] = el;
+                          }}
+                          href={item.href}
+                          role="menuitem"
+                          onClick={() => setProvidersOpen(false)}
+                          onKeyDown={(e) => {
+                            if (e.key === "ArrowDown") {
+                              e.preventDefault();
+                              menuItemRefs.current[
+                                (idx + 1) % PROVIDER_LINKS.length
+                              ]?.focus();
+                            } else if (e.key === "ArrowUp") {
+                              e.preventDefault();
+                              menuItemRefs.current[
+                                (idx - 1 + PROVIDER_LINKS.length) %
+                                  PROVIDER_LINKS.length
+                              ]?.focus();
+                            } else if (e.key === "Escape") {
+                              setProvidersOpen(false);
+                              triggerRef.current?.focus();
+                            }
+                          }}
+                          className="group flex items-start gap-3 rounded-xl p-2.5 transition-colors duration-150 hover:bg-[#FAFBF9] focus-visible:bg-[#EAF3EE]/60 focus-visible:outline-none"
+                        >
+                          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF3EE] text-[#1D4E38] transition-colors duration-150 group-hover:bg-[#2E6B4E] group-hover:text-white">
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold text-slate-900 group-hover:text-[#1D4E38]">
+                              {item.label}
+                            </span>
+                            <span className="block text-xs leading-snug text-slate-500">
+                              {item.description}
+                            </span>
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </nav>
 

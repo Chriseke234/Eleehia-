@@ -12,7 +12,6 @@ const badgeVariants = cva(
         info: "border-slate-200 bg-slate-50 text-slate-700",
         warning: "border-amber-200/90 bg-amber-50/70 text-amber-900",
         destructive: "border-rose-200/90 bg-rose-50/80 text-rose-900",
-        ai: "border-[#C6DFD2] bg-[#EAF3EE]/80 text-[#1D4E38]",
       },
     },
     defaultVariants: {

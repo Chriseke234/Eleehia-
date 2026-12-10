@@ -4,8 +4,8 @@ import {
   CreditCard,
   Database,
   FileLock2,
+  FileText,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CookiePreferencesTrigger } from "@/components/shared/cookie-preferences-trigger";
@@ -13,7 +13,7 @@ import { CookiePreferencesTrigger } from "@/components/shared/cookie-preferences
 export const metadata: Metadata = {
   title: "Third-Party Disclosure",
   description:
-    "How Eleehia Health works with trusted cloud, AI explanation, and payment partners while protecting patient privacy.",
+    "How Eleehia Health works with trusted cloud, document explanation, and payment partners while protecting patient privacy.",
 };
 
 const THIRD_PARTY_PROCESSORS = [
@@ -29,9 +29,9 @@ const THIRD_PARTY_PROCESSORS = [
       "Strict patient-ownership access rules ensure only you — and care providers or family members you explicitly approve — can view your records. Private files are never publicly accessible.",
   },
   {
-    name: "AI Language & Document Explanation Services",
+    name: "Language & Document Explanation Services",
     category: "Optional Health Guide & Report Reader",
-    icon: Sparkles,
+    icon: FileText,
     dataHandled:
       "Only the question text, optional document or report you choose to upload, and minimised health context you explicitly share when asking for an explanation.",
     purpose:
@@ -150,12 +150,12 @@ export default function ThirdPartyDisclosurePage() {
           </div>
         </section>
 
-        {/* Document Uploads & AI Disclosure */}
+        {/* Document Uploads & Explanation Disclosure */}
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex items-center gap-2">
             <FileLock2 className="h-5 w-5 text-[#2E6B4E]" aria-hidden="true" />
             <h2 className="font-editorial text-xl font-normal text-slate-950">
-              Medical Document &amp; Image Uploads for AI Reading
+              Medical Document &amp; Image Uploads for Report Reading
             </h2>
           </div>
           <p className="text-sm leading-relaxed text-slate-600">

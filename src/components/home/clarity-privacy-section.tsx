@@ -10,7 +10,6 @@ import {
   FileText,
   Lock,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EASE_OUT_STRONG, ScrollReveal } from "@/components/motion/home-motion";
@@ -112,7 +111,7 @@ export function ClarityPrivacySection() {
         <ScrollReveal delay={0} className="space-y-6 lg:col-span-6">
           <div className="space-y-3.5">
             <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
               Clarity When It Matters
             </p>
             <h2 className="font-editorial text-balance text-3xl font-normal text-white sm:text-4xl sm:leading-[1.12]">
