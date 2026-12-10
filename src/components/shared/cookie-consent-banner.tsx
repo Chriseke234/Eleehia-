@@ -221,8 +221,8 @@ export function CookieConsentBanner() {
                       </p>
                     </div>
                     <p className="text-xs leading-relaxed text-slate-600">
-                      Required for secure sign-in (Supabase Auth session), CSRF
-                      protection, role-based access, and remembering your cookie
+                      Required for secure sign-in, session protection, keeping
+                      your workspace private, and remembering your cookie
                       consent decision. Cannot be disabled.
                     </p>
                   </div>

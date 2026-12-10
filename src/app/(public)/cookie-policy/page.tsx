@@ -21,30 +21,30 @@ const COOKIE_CATEGORIES = [
     name: "Strictly Necessary Cookies",
     status: "Always Active",
     purpose:
-      "Maintain your authenticated Supabase session, protect against cross-site request forgery (CSRF), enforce role-based workspace access, and store your cookie consent decision.",
+      "Keep you securely signed in to your account, protect your session from unauthorised requests, ensure you only see your authorised workspace, and remember your cookie consent choice.",
     examples: [
-      "sb-*-auth-token (Supabase Auth session cookie, HttpOnly/SameSite=Lax)",
-      "eleehia_cookie_consent (stores your chosen cookie consent version and preferences)",
+      "Essential sign-in session cookie (keeps your account signed in securely)",
+      "Consent preference cookie (remembers your chosen cookie settings)",
     ],
-    retention: "Session or up to 180 days for consent preference",
+    retention: "Session or up to 180 days for your consent preference",
   },
   {
     name: "Functional & Workspace Preferences",
     status: "Optional (Opt-in)",
     purpose:
-      "Remember non-sensitive interface settings such as your preferred workspace tab, directory filters, or layout preferences across visits.",
+      "Remember non-sensitive interface settings such as your preferred view, search filters, or display preferences across visits.",
     examples: [
-      "Local browser preference keys (never store medical records or clinical notes)",
+      "Non-sensitive interface preference keys (never store medical records or clinical notes)",
     ],
-    retention: "Up to 180 days or until cleared in browser settings",
+    retention: "Up to 180 days or until cleared in your browser settings",
   },
   {
     name: "Reliability & Performance Diagnostics",
     status: "Optional (Opt-in)",
     purpose:
-      "Measure page load performance and detect technical errors so Eleehia remains fast and reliable on mobile and desktop networks.",
+      "Measure page speed and detect technical errors so Eleehia remains fast and reliable on mobile and desktop networks.",
     examples: [
-      "Aggregated, non-PHI latency and error telemetry (no health records, lab values, or patient identifiers)",
+      "Aggregated performance and error summaries (never includes health records, lab values, or personal medical details)",
     ],
     retention: "Aggregated metrics only; no cross-site tracking",
   },
@@ -88,8 +88,8 @@ export default function CookiePolicyPage() {
                   Review or update your cookie choices anytime
                 </p>
                 <p className="text-xs text-slate-600">
-                  Your selection is saved in both a first-party browser cookie
-                  and local storage so it persists consistently across sessions.
+                  Your selection is saved securely in your browser so your
+                  preferences remain consistent across visits.
                 </p>
               </div>
             </div>
@@ -100,20 +100,19 @@ export default function CookiePolicyPage() {
           </CardContent>
         </Card>
 
-        {/* Zero-PHI & No Advertising Commitment */}
+        {/* Zero Health Data in Cookies & No Advertising Commitment */}
         <section className="grid gap-4 sm:grid-cols-2">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Lock className="h-4 w-4 text-[#2E6B4E]" aria-hidden="true" />
-                Zero PHI in Cookies or Cache
+                No Medical Records in Cookies
               </CardTitle>
             </CardHeader>
             <CardContent className="text-xs leading-relaxed text-slate-600">
               Eleehia never stores medical diagnoses, lab results, prescriptions,
-              or uploaded medical documents inside browser cookies or our
-              offline service worker cache. Sensitive portal responses carry
-              strict <code className="clinical-mono">no-store</code> headers.
+              or uploaded medical documents inside browser cookies or public
+              caches. Private health pages are never publicly cached.
             </CardContent>
           </Card>
 
@@ -189,8 +188,8 @@ export default function CookiePolicyPage() {
             from staying signed in to your Eleehia account.
           </p>
           <p className="text-sm leading-relaxed text-slate-600">
-            To learn about the infrastructure and optional AI providers that
-            support Eleehia, please review our{" "}
+            To learn about the categories of service providers that support
+            Eleehia, please review our{" "}
             <Link
               href="/third-party-disclosure"
               className="font-semibold text-[#2E6B4E] underline underline-offset-2 hover:text-[#1D4E38]"
