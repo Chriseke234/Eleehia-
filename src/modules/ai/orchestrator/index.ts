@@ -12,6 +12,10 @@ import { isAnyLLMProviderAvailable } from "@/modules/ai/providers/registry";
 import { runExistingEleehiaEngine } from "@/modules/ai/engines/existing";
 import { runLLMEnhancement } from "@/modules/ai/engines/llm";
 import { trackAIExecution } from "@/modules/ai/usage/tracker";
+import { buildPersonalisationPlan } from "@/modules/ai/personalisation/engine";
+import { recommendVerifiedFacilities } from "@/modules/ai/recommendations/facility-matcher";
+import type { ProgressivePatientProfile } from "@/modules/health-records/patient-profile";
+import type { DiscoveryDoctor, DiscoveryHospital } from "@/types/domain";
 
 /**
  * Engine C — Eleehia Hybrid AI Orchestrator (Phase 2 Foundation).
@@ -29,8 +33,13 @@ export async function orchestrateEleehiaAI(params: {
   };
   actorUserId: string | null;
   extraContext?: ProvenanceContextItem[];
+  patientProfile?: ProgressivePatientProfile | null;
   attachments?: LLMAttachment[];
   providersOverride?: LLMProvider[];
+  catalogOverride?: {
+    institutions: DiscoveryHospital[];
+    doctors: DiscoveryDoctor[];
+  };
   forceExistingEngine?: boolean;
 }): Promise<EleehiaAIResponse> {
   const startedAt = Date.now();
@@ -38,8 +47,10 @@ export async function orchestrateEleehiaAI(params: {
     request,
     actorUserId,
     extraContext,
+    patientProfile = null,
     attachments,
     providersOverride,
+    catalogOverride,
     forceExistingEngine,
   } = params;
   const hasAttachments = Boolean(attachments && attachments.length > 0);
@@ -58,6 +69,30 @@ export async function orchestrateEleehiaAI(params: {
       startedAt,
     });
 
+  const isEmergency =
+    preSafety.redFlagDetected || existingResponse.redFlagDetected;
+
+  // 2b. Progressive Patient Personalisation Plan (Intent + Selective Context + Follow-Ups)
+  const personalisation = buildPersonalisationPlan({
+    message: preSafety.sanitisedInput || request.message,
+    mode: request.mode,
+    hasAttachment: hasAttachments,
+    isEmergency,
+    profile: patientProfile,
+  });
+
+  // 2c. Modular Verified Facility Recommendation Engine (when relevant or emergency)
+  const facilityResult = personalisation.shouldRecommendFacilities
+    ? await recommendVerifiedFacilities({
+        message: preSafety.sanitisedInput || request.message,
+        isEmergency,
+        preferredCity: patientProfile?.preferredCity,
+        preferredState: patientProfile?.preferredState,
+        budgetPreference: patientProfile?.budgetPreference,
+        catalogOverride,
+      })
+    : null;
+
   const taskType: HybridAITaskType =
     request.mode === "document_reader"
       ? "document_explanation"
@@ -70,12 +105,44 @@ export async function orchestrateEleehiaAI(params: {
   // 3. Task Routing Decision
   const routing = decideAIRoute({
     taskType,
-    redFlagDetected: preSafety.redFlagDetected || existingResponse.redFlagDetected,
+    redFlagDetected: isEmergency,
     llmAvailable,
     forceExistingEngine,
   });
 
-  let finalResponse: EleehiaAIResponse = existingResponse;
+  // Enrich deterministic Engine A response with personalised profile awareness
+  // so two patients with different health profiles always receive tailored context
+  let personalisedSummary = existingResponse.summary;
+  const personalisedFindings = [...existingResponse.keyFindings];
+
+  if (!isEmergency && personalisation.personalisationNotes.length > 0) {
+    const profileLead = personalisation.personalisationNotes.join(" ");
+    personalisedSummary = `${existingResponse.summary} ${profileLead}`;
+    personalisedFindings.unshift({
+      label: "Personalised to Your Health Profile",
+      status:
+        patientProfile?.pregnancyStatus === "pregnant" ||
+        (patientProfile?.allergies.length ?? 0) > 0
+          ? "attention"
+          : "info",
+      explanation: profileLead,
+    });
+  }
+
+  let finalResponse: EleehiaAIResponse = {
+    ...existingResponse,
+    summary: personalisedSummary,
+    keyFindings: personalisedFindings,
+    intent: personalisation.intent,
+    personalisationNotes: personalisation.personalisationNotes,
+    followUpQuestions: personalisation.followUpQuestions,
+    profileUpdateSuggestions: personalisation.profileUpdateSuggestions,
+    careLevel: facilityResult?.careLevel,
+    recommendedSpecialty: facilityResult?.recommendedSpecialty,
+    facilityRecommendations: facilityResult?.recommendations,
+    recommendationFallback: facilityResult?.fallbackNotice,
+    broadenSearchSuggested: facilityResult?.broadenSearchSuggested,
+  };
   let postSafetyViolations: string[] = [];
   let usage: UsageMetrics = {
     provider: "existing_engine",
@@ -90,6 +157,7 @@ export async function orchestrateEleehiaAI(params: {
   // 4. Hybrid / LLM Execution with Guaranteed Fallback to Engine A
   if (routing.allowExternalLLM) {
     const groundedContext: ProvenanceContextItem[] = [
+      ...personalisation.contextItems,
       ...matchedConditions.map((c) => ({
         sourceType: "verified_medical_knowledge" as const,
         label: c.topic,
@@ -140,18 +208,18 @@ export async function orchestrateEleehiaAI(params: {
       ).slice(0, 5);
 
       finalResponse = {
-        ...existingResponse,
-        headline: llmResult.headline || existingResponse.headline,
-        summary: llmResult.summary || existingResponse.summary,
+        ...finalResponse,
+        headline: llmResult.headline || finalResponse.headline,
+        summary: llmResult.summary || finalResponse.summary,
         keyFindings: mergedFindings,
         questionsForDoctor:
           llmResult.questionsForDoctor && llmResult.questionsForDoctor.length > 0
             ? llmResult.questionsForDoctor
-            : existingResponse.questionsForDoctor,
+            : finalResponse.questionsForDoctor,
         nextSteps:
           llmResult.nextSteps && llmResult.nextSteps.length > 0
             ? llmResult.nextSteps
-            : existingResponse.nextSteps,
+            : finalResponse.nextSteps,
         evidenceSources: mergedSources,
         latencyMs: Date.now() - startedAt,
       };

@@ -1,20 +1,33 @@
-import { EleehiaAIPanel } from "@/components/patient/eleehia-ai-panel";
+import { redirect } from "next/navigation";
+import { getCurrentActor } from "@/modules/identity/service";
+import { listPatientConversations } from "@/modules/ai/conversations/service";
+import { getProgressivePatientProfile } from "@/modules/health-records/patient-profile";
+import { HealthIntelligenceWorkspace } from "@/components/patient/health-intelligence-workspace";
 
-export default function PatientAICompanionPage() {
+export const dynamic = "force-dynamic";
+
+export default async function PatientAICompanionPage() {
+  const actor = await getCurrentActor();
+  if (!actor) redirect("/login?next=/patient/ai-companion");
+
+  const [conversations, profile] = await Promise.all([
+    listPatientConversations(actor),
+    getProgressivePatientProfile(actor),
+  ]);
+
+  const hasProfileContext = Boolean(
+    profile.chronicConditions.length > 0 ||
+      profile.allergies.length > 0 ||
+      profile.currentMedications.length > 0 ||
+      profile.pregnancyStatus !== "not_specified" ||
+      profile.preferredCity
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950">
-          Personal Health Guide
-        </h1>
-        <p className="mt-1 text-pretty text-sm text-slate-600">
-          Ask about symptoms, lab numbers, or medications — or upload,
-          photograph, or scan a medical report for a plain-English explanation
-          and doctor visit questions.
-        </p>
-      </div>
-
-      <EleehiaAIPanel defaultMode="companion" />
-    </div>
+    <HealthIntelligenceWorkspace
+      actor={actor}
+      initialConversations={conversations}
+      hasProfileContext={hasProfileContext}
+    />
   );
 }

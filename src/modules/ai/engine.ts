@@ -5,6 +5,16 @@ import type {
   LLMProvider,
   ProvenanceContextItem,
 } from "@/modules/ai/types";
+import type { ProgressivePatientProfile } from "@/modules/health-records/patient-profile";
+import type {
+  PatientIntent,
+  ProfileUpdateSuggestion,
+} from "@/modules/ai/personalisation/engine";
+import type {
+  CareLevel,
+  FacilityRecommendation,
+} from "@/modules/ai/recommendations/facility-matcher";
+import type { DiscoveryDoctor, DiscoveryHospital } from "@/types/domain";
 
 /**
  * Eleehia AI Public Facade (Backwards-Compatible Entry Point)
@@ -30,6 +40,7 @@ export const aiCompanionRequestSchema = z.object({
     .min(3, "Please enter a question, symptom description, or document text.")
     .max(6000, "Input is too long. Please keep it under 6,000 characters."),
   includeMyRecords: z.boolean().optional().default(false),
+  conversationId: z.string().uuid().optional(),
   conversationHistory: z.array(conversationTurnSchema).max(8).optional(),
   patientContext: z
     .object({
@@ -62,6 +73,17 @@ export interface EleehiaAIResponse {
   safetyDisclaimer: string;
   provenanceTag: "ai_extracted";
   latencyMs: number;
+  intent?: PatientIntent;
+  personalisationNotes?: string[];
+  followUpQuestions?: string[];
+  profileUpdateSuggestions?: ProfileUpdateSuggestion[];
+  careLevel?: CareLevel;
+  recommendedSpecialty?: string;
+  facilityRecommendations?: FacilityRecommendation[];
+  recommendationFallback?: string | null;
+  broadenSearchSuggested?: boolean;
+  conversationId?: string | null;
+  conversationTitle?: string;
   uploadedDocument?: {
     fileName: string;
     mimeType: string;
@@ -78,8 +100,13 @@ export async function runEleehiaAI(params: {
   };
   actorUserId: string | null;
   extraContext?: ProvenanceContextItem[];
+  patientProfile?: ProgressivePatientProfile | null;
   attachments?: LLMAttachment[];
   providersOverride?: LLMProvider[];
+  catalogOverride?: {
+    institutions: DiscoveryHospital[];
+    doctors: DiscoveryDoctor[];
+  };
 }): Promise<EleehiaAIResponse> {
   return orchestrateEleehiaAI({
     request: {
@@ -88,7 +115,9 @@ export async function runEleehiaAI(params: {
     },
     actorUserId: params.actorUserId,
     extraContext: params.extraContext,
+    patientProfile: params.patientProfile,
     attachments: params.attachments,
     providersOverride: params.providersOverride,
+    catalogOverride: params.catalogOverride,
   });
 }

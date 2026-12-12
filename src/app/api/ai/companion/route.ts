@@ -10,6 +10,8 @@ import {
   buildAuthorisedPatientContext,
   retrieveSupabaseKnowledgeContext,
 } from "@/modules/ai/context/builder";
+import { getProgressivePatientProfile } from "@/modules/health-records/patient-profile";
+import { persistConversationExchange } from "@/modules/ai/conversations/service";
 import {
   ALLOWED_CAPTURE_SOURCES,
   ALLOWED_DOCUMENT_TYPES,
@@ -111,6 +113,8 @@ export async function POST(request: Request) {
         }
       }
 
+      const rawConversationId = String(formData.get("conversationId") || "").trim();
+
       const effectiveMessage =
         rawMessage ||
         (validatedUpload
@@ -121,6 +125,7 @@ export async function POST(request: Request) {
         mode: rawMode,
         message: effectiveMessage,
         includeMyRecords,
+        ...(rawConversationId ? { conversationId: rawConversationId } : {}),
         ...(conversationHistory ? { conversationHistory } : {}),
       };
     } else {
@@ -139,11 +144,12 @@ export async function POST(request: Request) {
     }
 
     const extraContext: ProvenanceContextItem[] = [];
-    const [ragItems, phrItems] = await Promise.all([
+    const [ragItems, phrItems, patientProfile] = await Promise.all([
       retrieveSupabaseKnowledgeContext(parsed.data.message),
       parsed.data.includeMyRecords
         ? buildAuthorisedPatientContext(actor)
         : Promise.resolve([]),
+      getProgressivePatientProfile(actor),
     ]);
     extraContext.push(...ragItems, ...phrItems);
 
@@ -155,8 +161,23 @@ export async function POST(request: Request) {
       request: parsed.data,
       actorUserId: actor.userId,
       extraContext,
+      patientProfile,
       attachments,
     });
+
+    const persisted = await persistConversationExchange({
+      actor,
+      conversationId: parsed.data.conversationId,
+      userMessage: parsed.data.message,
+      attachmentName: validatedUpload?.sanitizedFileName ?? null,
+      assistantResponse: result,
+      intent: result.intent ?? null,
+    });
+
+    if (persisted.conversationId) {
+      result.conversationId = persisted.conversationId;
+      result.conversationTitle = persisted.title;
+    }
 
     if (validatedUpload) {
       let savedToVault = false;

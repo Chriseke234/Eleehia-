@@ -60,6 +60,7 @@ export const WORKSPACE_CONFIGS: Record<WorkspaceId, WorkspaceConfig> = {
       { label: "Health Library", href: "/patient/education", icon: "book-open" },
       { label: "Reminders", href: "/patient/notifications", icon: "bell" },
       { label: "Find Care", href: "/discover", icon: "building-2" },
+      { label: "My Health Profile", href: "/patient/profile", icon: "users" },
       { label: "Privacy & Sharing", href: "/patient/privacy", icon: "shield-check" },
     ],
   },

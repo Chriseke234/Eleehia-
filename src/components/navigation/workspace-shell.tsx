@@ -195,6 +195,18 @@ export function WorkspaceShell({
     </nav>
   );
 
+  // Full-bleed conversational Health Intelligence workspace manages its own
+  // collapsible sidebar on /patient/ai-companion to avoid duplicate sidebars.
+  if (workspaceId === "patient" && pathname === "/patient/ai-companion") {
+    return (
+      <DashboardMotionProvider>
+        <AuthSessionSync />
+        <RealtimeSyncStatus />
+        {children}
+      </DashboardMotionProvider>
+    );
+  }
+
   return (
     <DashboardMotionProvider>
       <div className="min-h-dvh bg-[#FAFBF9] lg:flex">
