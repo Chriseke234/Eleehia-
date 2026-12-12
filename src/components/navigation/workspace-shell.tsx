@@ -382,22 +382,17 @@ export function WorkspaceShell({
         <div className="flex flex-1 flex-col lg:pl-64">
           <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-slate-200/80 bg-[#FAFBF9]/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-6 lg:px-8">
             <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(true)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-[background-color,transform] duration-150 hover:bg-slate-100 active:scale-[0.96] lg:hidden cursor-pointer"
-                aria-label="Open navigation menu"
-              >
-                <Menu className="h-5 w-5" aria-hidden="true" />
-              </button>
-              <div className="min-w-0 flex items-center gap-2.5">
+              <div className="lg:hidden">
+                <BrandLogo href={config.basePath} size="sm" />
+              </div>
+              <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
                 <p className="truncate text-xs font-semibold uppercase tracking-[0.12em] text-[#2E6B4E]">
                   {config.shortName}
                 </p>
-                <span className="hidden text-slate-300 sm:inline" aria-hidden="true">
+                <span className="text-slate-300" aria-hidden="true">
                   /
                 </span>
-                <p className="hidden truncate text-xs text-slate-500 sm:block">
+                <p className="truncate text-xs text-slate-500">
                   {config.tagline}
                 </p>
               </div>
@@ -427,13 +422,80 @@ export function WorkspaceShell({
             </div>
           </header>
 
-          <main id="main-content" className="flex-1 px-4 py-7 sm:px-6 lg:px-10">
+          <main
+            id="main-content"
+            className="flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:py-7"
+          >
             <div className="mx-auto max-w-6xl">
               <DashboardPageTransition routeKey={pathname}>
                 {children}
               </DashboardPageTransition>
             </div>
           </main>
+        </div>
+
+        {/* Mobile Floating Pill Bottom Navigation Bar */}
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.875rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-3 lg:hidden">
+          <nav
+            aria-label={`${config.name} mobile navigation`}
+            className="pointer-events-auto flex w-full max-w-md items-center justify-between gap-1 rounded-full border border-slate-200/90 bg-white/95 p-1.5 shadow-[0_14px_34px_-8px_rgba(15,23,42,0.18),0_4px_12px_-4px_rgba(15,23,42,0.08)] ring-1 ring-slate-950/[0.04] backdrop-blur-xl"
+          >
+            {config.navItems.slice(0, 4).map((item) => {
+              const Icon = ICON_MAP[item.icon];
+              const isActive =
+                item.href === config.basePath
+                  ? pathname === item.href
+                  : pathname === item.href ||
+                    (item.href !== "/discover" &&
+                      !item.href.includes("#") &&
+                      pathname.startsWith(item.href));
+
+              const shortLabel =
+                item.label === "Health Records"
+                  ? "Records"
+                  : item.label === "Health Guide"
+                    ? "Guide"
+                    : item.label === "Report Reader"
+                      ? "Reports"
+                      : item.label === "Appointments"
+                        ? "Visits"
+                        : item.label.split(" ")[0];
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "relative flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1.5 text-[10px] font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E]",
+                    isActive
+                      ? "bg-[#2E6B4E] text-white shadow-xs"
+                      : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-950"
+                  )}
+                >
+                  <Icon
+                    className={cn(
+                      "h-4 w-4 shrink-0",
+                      isActive ? "text-white" : "text-slate-500"
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{shortLabel}</span>
+                </Link>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open all menu items"
+              aria-expanded={mobileMenuOpen}
+              className="flex min-h-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1.5 text-[10px] font-semibold text-slate-600 transition-colors duration-150 hover:bg-slate-100/80 hover:text-slate-950 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E6B4E] cursor-pointer"
+            >
+              <Menu className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              <span>More</span>
+            </button>
+          </nav>
         </div>
       </div>
     </DashboardMotionProvider>

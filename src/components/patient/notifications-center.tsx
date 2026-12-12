@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bell, CheckCircle2, Lock, Send } from "lucide-react";
+import { Bell, CheckCircle2, Lock } from "lucide-react";
 import type {
   NotificationItem,
   NotificationPreferences,
@@ -57,22 +57,6 @@ export function NotificationsCenter({
     }
   }
 
-  async function sendTestSafeNotification() {
-    setFeedback(null);
-    const res = await fetch("/api/notifications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "test_dispatch", channel: "in_app" }),
-    });
-    if (res.ok) {
-      const created = (await res.json()) as NotificationItem;
-      setItems((prev) => [created, ...prev]);
-      setFeedback(
-        "Dispatched privacy-safe test reminder (sensitive medication names automatically masked)."
-      );
-    }
-  }
-
   return (
     <div className="grid gap-6 lg:grid-cols-12">
       <div className="space-y-4 lg:col-span-8">
@@ -80,15 +64,11 @@ export function NotificationsCenter({
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Recent Alerts ({items.filter((i) => !i.isRead).length} unread)
           </p>
-          <div className="flex gap-2">
+          {items.length > 0 && (
             <Button variant="outline" size="sm" onClick={markAllRead}>
               Mark all read
             </Button>
-            <Button variant="subtle" size="sm" onClick={sendTestSafeNotification}>
-              <Send className="h-3.5 w-3.5" />
-              Test Safe Reminder
-            </Button>
-          </div>
+          )}
         </div>
 
         {feedback && (
@@ -99,6 +79,14 @@ export function NotificationsCenter({
         )}
 
         <div className="space-y-3">
+          {items.length === 0 && (
+            <Card>
+              <CardContent className="p-8 text-center text-xs text-slate-500">
+                You are all caught up. Appointment confirmations, medication
+                reminders, and lab updates will appear here automatically.
+              </CardContent>
+            </Card>
+          )}
           {items.map((item) => (
             <Card
               key={item.id}
