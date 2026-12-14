@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit";
+import { isValidUuid } from "@/lib/utilities/format";
 import type { AuthenticatedActor } from "@/types/domain";
 import type { EleehiaAIResponse } from "@/modules/ai/engine";
 
@@ -20,11 +21,8 @@ export interface PersistedConversationMessage {
   createdAt: string;
 }
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function isValidConversationId(id: string | null | undefined): boolean {
-  return Boolean(id && UUID_REGEX.test(id));
+  return isValidUuid(id);
 }
 
 export function deriveConversationTitle(firstMessage: string): string {

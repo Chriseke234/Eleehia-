@@ -46,10 +46,9 @@ import {
   DashboardPageTransition,
   EASE_OUT_STRONG,
 } from "@/components/motion/dashboard-motion";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { clearAllOfflineHealthData } from "@/lib/sync/offline-sync";
+import { signOutClientSession } from "@/lib/supabase/client";
 import { getAccessibleWorkspaces } from "@/lib/security/rbac";
-import { cn } from "@/lib/utilities/format";
+import { cn, getInitials } from "@/lib/utilities/format";
 
 const ICON_MAP: Record<
   WorkspaceNavItem["icon"],
@@ -125,13 +124,21 @@ export function WorkspaceShell({
   }, []);
 
   async function handleSignOut() {
-    await clearAllOfflineHealthData();
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+    await signOutClientSession();
     router.push("/login");
     router.refresh();
+  }
+
+  function isNavItemActive(itemHref: string): boolean {
+    if (itemHref === config.basePath) {
+      return pathname === itemHref;
+    }
+    return (
+      pathname === itemHref ||
+      (itemHref !== "/discover" &&
+        !itemHref.includes("#") &&
+        pathname.startsWith(itemHref))
+    );
   }
 
   const config = WORKSPACE_CONFIGS[workspaceId];
@@ -152,13 +159,7 @@ export function WorkspaceShell({
     >
       {config.navItems.map((item) => {
         const Icon = ICON_MAP[item.icon];
-        const isActive =
-          item.href === config.basePath
-            ? pathname === item.href
-            : pathname === item.href ||
-              (item.href !== "/discover" &&
-                !item.href.includes("#") &&
-                pathname.startsWith(item.href));
+        const isActive = isNavItemActive(item.href);
 
         return (
           <Link
@@ -315,11 +316,7 @@ export function WorkspaceShell({
           <div className="border-t border-slate-100 p-3.5">
             <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2E6B4E] text-xs font-semibold text-white">
-                {actor.fullName
-                  .split(" ")
-                  .map((n) => n[0])
-                  .slice(0, 2)
-                  .join("")}
+                {getInitials(actor.fullName)}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-slate-900">
@@ -442,13 +439,7 @@ export function WorkspaceShell({
           >
             {config.navItems.slice(0, 4).map((item) => {
               const Icon = ICON_MAP[item.icon];
-              const isActive =
-                item.href === config.basePath
-                  ? pathname === item.href
-                  : pathname === item.href ||
-                    (item.href !== "/discover" &&
-                      !item.href.includes("#") &&
-                      pathname.startsWith(item.href));
+              const isActive = isNavItemActive(item.href);
 
               const shortLabel =
                 item.label === "Health Records"

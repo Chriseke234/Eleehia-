@@ -16,9 +16,7 @@ import {
   checkDistributedRateLimit,
   extractClientIp,
 } from "@/lib/security/rate-limit";
-
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isValidUuid } from "@/lib/utilities/format";
 
 /**
  * GET /api/patient/documents?id=<uuid>
@@ -32,7 +30,7 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const documentId = (url.searchParams.get("id") || "").trim();
-    if (!UUID_REGEX.test(documentId)) {
+    if (!isValidUuid(documentId)) {
       return privateJsonResponse(
         { error: "A valid medical document ID is required." },
         { status: 400 }

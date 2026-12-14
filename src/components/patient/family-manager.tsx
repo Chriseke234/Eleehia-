@@ -14,6 +14,10 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SelectDropdown } from "@/components/ui/select-dropdown";
+import {
+  BLOOD_GROUP_VALUES,
+  GENOTYPE_VALUES,
+} from "@/modules/health-records/constants";
 
 export function FamilyManager({
   initialMembers,
@@ -113,17 +117,7 @@ export function FamilyManager({
                   ariaLabel="Blood Group"
                   value={bloodGroup}
                   onChange={setBloodGroup}
-                  options={[
-                    "O+",
-                    "O-",
-                    "A+",
-                    "A-",
-                    "B+",
-                    "B-",
-                    "AB+",
-                    "AB-",
-                    "unknown",
-                  ].map((bg) => ({
+                  options={BLOOD_GROUP_VALUES.map((bg) => ({
                     value: bg,
                     label: `Blood Group: ${bg}`,
                   }))}
@@ -132,12 +126,10 @@ export function FamilyManager({
                   ariaLabel="Genotype"
                   value={genotype}
                   onChange={setGenotype}
-                  options={["AA", "AS", "SS", "AC", "SC", "CC", "unknown"].map(
-                    (g) => ({
-                      value: g,
-                      label: `Genotype: ${g}`,
-                    })
-                  )}
+                  options={GENOTYPE_VALUES.map((g) => ({
+                    value: g,
+                    label: `Genotype: ${g}`,
+                  }))}
                 />
               </div>
 

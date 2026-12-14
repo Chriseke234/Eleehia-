@@ -3,6 +3,13 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit";
 import type { AuthenticatedActor } from "@/types/domain";
 
+import {
+  BLOOD_GROUP_VALUES,
+  GENOTYPE_VALUES,
+} from "@/modules/health-records/constants";
+
+export { BLOOD_GROUP_VALUES, GENOTYPE_VALUES };
+
 export const PREGNANCY_STATUS_VALUES = [
   "not_specified",
   "pregnant",
@@ -75,14 +82,8 @@ export const updatePatientProfileSchema = z.object({
     .optional(),
   genderIdentity: z.string().trim().max(80).nullable().optional(),
   relevantAnatomyNotes: z.string().trim().max(240).nullable().optional(),
-  bloodGroup: z
-    .enum(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "unknown"])
-    .nullable()
-    .optional(),
-  genotype: z
-    .enum(["AA", "AS", "SS", "AC", "SC", "CC", "unknown"])
-    .nullable()
-    .optional(),
+  bloodGroup: z.enum(BLOOD_GROUP_VALUES).nullable().optional(),
+  genotype: z.enum(GENOTYPE_VALUES).nullable().optional(),
   heightCm: z.number().min(30).max(280).nullable().optional(),
   weightKg: z.number().min(1).max(450).nullable().optional(),
   chronicConditions: cleanStringArraySchema.optional(),

@@ -2,6 +2,10 @@
 
 import * as React from "react";
 import { CheckCircle2, Lock, Plus, ShieldAlert, X } from "lucide-react";
+import {
+  BLOOD_GROUP_VALUES,
+  GENOTYPE_VALUES,
+} from "@/modules/health-records/constants";
 import type {
   BreastfeedingStatus,
   BudgetPreference,
@@ -250,17 +254,7 @@ export function HealthProfileManager({
               onChange={(v) =>
                 setProfile((p) => ({ ...p, bloodGroup: v || null }))
               }
-              options={[
-                "O+",
-                "O-",
-                "A+",
-                "A-",
-                "B+",
-                "B-",
-                "AB+",
-                "AB-",
-                "unknown",
-              ].map((bg) => ({
+              options={BLOOD_GROUP_VALUES.map((bg) => ({
                 value: bg,
                 label: bg === "unknown" ? "Not known" : bg,
               }))}
@@ -277,12 +271,10 @@ export function HealthProfileManager({
               onChange={(v) =>
                 setProfile((p) => ({ ...p, genotype: v || null }))
               }
-              options={["AA", "AS", "SS", "AC", "SC", "CC", "unknown"].map(
-                (g) => ({
-                  value: g,
-                  label: g === "unknown" ? "Not known" : g,
-                })
-              )}
+              options={GENOTYPE_VALUES.map((g) => ({
+                value: g,
+                label: g === "unknown" ? "Not known" : g,
+              }))}
             />
           </div>
 

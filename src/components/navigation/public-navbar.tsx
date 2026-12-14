@@ -15,8 +15,10 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/shared/brand-logo";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { clearAllOfflineHealthData } from "@/lib/sync/offline-sync";
+import {
+  createSupabaseBrowserClient,
+  signOutClientSession,
+} from "@/lib/supabase/client";
 import { cn } from "@/lib/utilities/format";
 import type { WorkspaceId } from "@/types/domain";
 
@@ -96,11 +98,7 @@ export function PublicNavbar() {
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      await clearAllOfflineHealthData();
-      const supabase = createSupabaseBrowserClient();
-      if (supabase) {
-        await supabase.auth.signOut();
-      }
+      await signOutClientSession();
       setSession({ authenticated: false });
       setMobileOpen(false);
     } finally {

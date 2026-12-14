@@ -52,7 +52,7 @@ export const WORKSPACE_CONFIGS: Record<WorkspaceId, WorkspaceConfig> = {
       { label: "Home", href: "/patient", icon: "layout-dashboard" },
       { label: "Health Records", href: "/patient/records", icon: "file-heart" },
       { label: "Health Guide", href: "/patient/ai-companion", icon: "stethoscope" },
-      { label: "Report Reader", href: "/patient/documents", icon: "file-text" },
+      { label: "Documents", href: "/patient/documents", icon: "file-text" },
       { label: "Appointments", href: "/patient/appointments", icon: "calendar" },
       { label: "Medications", href: "/patient/medications", icon: "pill" },
       { label: "Family Care", href: "/patient/family", icon: "users" },

@@ -35,3 +35,28 @@ export function formatClinicalDate(
     ...(includeTime ? { hour: "2-digit", minute: "2-digit" } : {}),
   }).format(date);
 }
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validates standard UUID v1-v5 string identifiers.
+ */
+export function isValidUuid(value: string | null | undefined): boolean {
+  return Boolean(value && UUID_PATTERN.test(value.trim()));
+}
+
+/**
+ * Returns up to 2 uppercase initials for a user's full name.
+ */
+export function getInitials(fullName: string): string {
+  return (
+    fullName
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part[0]?.toUpperCase() ?? "")
+      .slice(0, 2)
+      .join("") || "EL"
+  );
+}

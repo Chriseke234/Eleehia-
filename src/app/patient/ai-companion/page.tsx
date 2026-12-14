@@ -6,13 +6,18 @@ import { HealthIntelligenceWorkspace } from "@/components/patient/health-intelli
 
 export const dynamic = "force-dynamic";
 
-export default async function PatientAICompanionPage() {
+export default async function PatientAICompanionPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ prompt?: string }>;
+}) {
   const actor = await getCurrentActor();
   if (!actor) redirect("/login?next=/patient/ai-companion");
 
-  const [conversations, profile] = await Promise.all([
+  const [conversations, profile, resolvedSearch] = await Promise.all([
     listPatientConversations(actor),
     getProgressivePatientProfile(actor),
+    searchParams,
   ]);
 
   const hasProfileContext = Boolean(
@@ -23,11 +28,17 @@ export default async function PatientAICompanionPage() {
       profile.preferredCity
   );
 
+  const initialPrompt =
+    typeof resolvedSearch?.prompt === "string"
+      ? resolvedSearch.prompt.slice(0, 2000)
+      : "";
+
   return (
     <HealthIntelligenceWorkspace
       actor={actor}
       initialConversations={conversations}
       hasProfileContext={hasProfileContext}
+      initialPrompt={initialPrompt}
     />
   );
 }

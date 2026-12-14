@@ -350,10 +350,10 @@ export default async function PatientDashboardPage() {
                   />
                   <div>
                     <p className="text-sm font-semibold text-slate-950">
-                      Medical Report Reader
+                      Medical Documents
                     </p>
                     <p className="text-xs text-slate-500">
-                      Upload PDFs or photos for plain-English explanations
+                      Upload, scan, and view your private medical reports
                     </p>
                   </div>
                 </div>

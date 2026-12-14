@@ -8,11 +8,8 @@ import {
   Building2,
   Calendar,
   Check,
-  CheckCircle2,
   FileHeart,
   FileText,
-  HelpCircle,
-  Lock,
   LogOut,
   Menu,
   MessageSquare,
@@ -36,18 +33,22 @@ import type {
   PersistedConversationMessage,
 } from "@/modules/ai/conversations/service";
 import type { ProfileUpdateSuggestion } from "@/modules/ai/personalisation/engine";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { clearAllOfflineHealthData } from "@/lib/sync/offline-sync";
+import { signOutClientSession } from "@/lib/supabase/client";
+import { submitCompanionQuery } from "@/lib/api/companion-client";
 import { BrandLogo } from "@/components/shared/brand-logo";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   type AttachedMedicalDocument,
-  formatDocumentFileSize,
   MedicalDocumentCapture,
 } from "@/components/patient/medical-document-capture";
 import { FacilityRecommendationCard } from "@/components/patient/facility-recommendation-card";
-import { cn } from "@/lib/utilities/format";
+import {
+  HealthGuidanceActionColumns,
+  HealthGuidanceFindingsGrid,
+  HealthGuidanceFooter,
+  HealthGuidanceUploadedBanner,
+} from "@/components/patient/health-guidance-sections";
+import { cn, getInitials } from "@/lib/utilities/format";
 
 const SUGGESTED_PROMPTS = [
   {
@@ -96,6 +97,7 @@ export interface HealthIntelligenceWorkspaceProps {
   actor: AuthenticatedActor;
   initialConversations: ConversationSummary[];
   hasProfileContext: boolean;
+  initialPrompt?: string;
 }
 
 /**
@@ -106,6 +108,7 @@ export function HealthIntelligenceWorkspace({
   actor,
   initialConversations,
   hasProfileContext,
+  initialPrompt = "",
 }: HealthIntelligenceWorkspaceProps) {
   const router = useRouter();
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
@@ -124,7 +127,7 @@ export function HealthIntelligenceWorkspace({
   const [renameDraft, setRenameDraft] = React.useState("");
 
   // Composer state
-  const [input, setInput] = React.useState("");
+  const [input, setInput] = React.useState(initialPrompt);
   const [includeMyRecords, setIncludeMyRecords] = React.useState(true);
   const [showAttachmentTray, setShowAttachmentTray] = React.useState(false);
   const [attachedDoc, setAttachedDoc] =
@@ -267,11 +270,7 @@ export function HealthIntelligenceWorkspace({
   }
 
   async function handleSignOut() {
-    await clearAllOfflineHealthData();
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+    await signOutClientSession();
     router.push("/login");
     router.refresh();
   }
@@ -315,54 +314,24 @@ export function HealthIntelligenceWorkspace({
     clearAttachment();
 
     try {
-      let res: Response;
       const effectiveMode = docToSend ? "document_reader" : "companion";
+      const result = await submitCompanionQuery({
+        mode: effectiveMode,
+        message: textToSend,
+        includeMyRecords,
+        conversationId: activeConversationId,
+        conversationHistory: recentHistory,
+        attached: docToSend,
+        saveToVault,
+        documentType,
+      });
 
-      if (docToSend) {
-        const formData = new FormData();
-        formData.append("mode", effectiveMode);
-        formData.append("message", textToSend);
-        formData.append("includeMyRecords", String(includeMyRecords));
-        formData.append("saveToVault", String(saveToVault));
-        formData.append("documentType", documentType);
-        formData.append("captureSource", docToSend.captureSource);
-        if (activeConversationId) {
-          formData.append("conversationId", activeConversationId);
-        }
-        if (recentHistory.length > 0) {
-          formData.append("conversationHistory", JSON.stringify(recentHistory));
-        }
-        formData.append("file", docToSend.file);
-
-        res = await fetch("/api/ai/companion", {
-          method: "POST",
-          body: formData,
-        });
-      } else {
-        res = await fetch("/api/ai/companion", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: effectiveMode,
-            message: textToSend,
-            includeMyRecords,
-            ...(activeConversationId
-              ? { conversationId: activeConversationId }
-              : {}),
-            ...(recentHistory.length > 0
-              ? { conversationHistory: recentHistory }
-              : {}),
-          }),
-        });
-      }
-
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Unable to process your question right now.");
+      if (!result.ok) {
+        setError(result.error);
         return;
       }
 
-      const aiResponse = data as EleehiaAIResponse;
+      const aiResponse = result.data;
 
       setMessages((prev) => [
         ...prev,
@@ -580,11 +549,7 @@ export function HealthIntelligenceWorkspace({
         <div className="flex items-center justify-between gap-2 rounded-xl bg-white/80 px-2.5 py-2 ring-1 ring-slate-200/70">
           <div className="flex min-w-0 items-center gap-2">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2E6B4E] text-[11px] font-semibold text-white">
-              {actor.fullName
-                .split(" ")
-                .map((n) => n[0])
-                .slice(0, 2)
-                .join("")}
+              {getInitials(actor.fullName)}
             </div>
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold text-slate-900">
@@ -809,56 +774,14 @@ export function HealthIntelligenceWorkspace({
                         </p>
 
                         {resp.uploadedDocument && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE]/60 px-3.5 py-2 text-xs text-[#1D4E38]">
-                            <span className="inline-flex items-center gap-1.5 font-medium">
-                              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                              {resp.uploadedDocument.fileName} (
-                              {formatDocumentFileSize(
-                                resp.uploadedDocument.sizeBytes
-                              )}
-                              )
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[11px]">
-                              <Lock className="h-3 w-3" aria-hidden="true" />
-                              {resp.uploadedDocument.vaultNotice}
-                            </span>
-                          </div>
+                          <HealthGuidanceUploadedBanner
+                            uploadedDocument={resp.uploadedDocument}
+                          />
                         )}
                       </div>
 
                       {/* Structured Medical Explanations */}
-                      {resp.keyFindings.length > 0 && (
-                        <div className="grid gap-2.5 sm:grid-cols-2">
-                          {resp.keyFindings.map((finding, idx) => (
-                            <div
-                              key={`${finding.label}-${idx}`}
-                              className="rounded-2xl border border-slate-200/90 bg-white p-3.5 space-y-1"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <p className="text-xs font-semibold text-slate-900">
-                                  {finding.label}
-                                </p>
-                                <Badge
-                                  variant={
-                                    finding.status === "urgent"
-                                      ? "destructive"
-                                      : finding.status === "attention"
-                                        ? "warning"
-                                        : finding.status === "normal"
-                                          ? "default"
-                                          : "info"
-                                  }
-                                >
-                                  {finding.value || finding.status}
-                                </Badge>
-                              </div>
-                              <p className="text-xs leading-relaxed text-slate-600">
-                                {finding.explanation}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <HealthGuidanceFindingsGrid findings={resp.keyFindings} />
 
                       {/* Verified Hospital Recommendation Cards (Phase 5) */}
                       {resp.facilityRecommendations &&
@@ -995,63 +918,17 @@ export function HealthIntelligenceWorkspace({
                           </div>
                         )}
 
-                      {/* Next Steps & Questions for Doctor */}
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 space-y-2">
-                          <h4 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                            <CheckCircle2
-                              className="h-3.5 w-3.5 text-[#2E6B4E]"
-                              aria-hidden="true"
-                            />
-                            Recommended Next Steps
-                          </h4>
-                          <ol className="space-y-1.5 text-xs text-slate-700 list-decimal pl-4">
-                            {resp.nextSteps.map((step) => (
-                              <li key={step} className="leading-relaxed">
-                                {step}
-                              </li>
-                            ))}
-                          </ol>
-                        </div>
+                      {/* Next Steps, Questions for Doctor & Clinical Guidelines Footer */}
+                      <HealthGuidanceActionColumns
+                        questionsForDoctor={resp.questionsForDoctor}
+                        nextSteps={resp.nextSteps}
+                      />
 
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 space-y-2">
-                          <h4 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                            <HelpCircle
-                              className="h-3.5 w-3.5 text-[#2E6B4E]"
-                              aria-hidden="true"
-                            />
-                            Questions for Your Doctor
-                          </h4>
-                          <ul className="space-y-1.5 text-xs text-slate-700">
-                            {resp.questionsForDoctor.map((q) => (
-                              <li key={q} className="flex items-start gap-2">
-                                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#2E6B4E] shrink-0" />
-                                <span className="leading-relaxed">{q}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
-
-                      {/* Clinical Guidelines & Calm Safety Footer */}
-                      <div className="space-y-2 pt-1">
-                        {resp.evidenceSources &&
-                          resp.evidenceSources.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[11px] font-medium text-slate-500">
-                                Guidelines referenced:
-                              </span>
-                              {resp.evidenceSources.map((src) => (
-                                <Badge key={src} variant="secondary">
-                                  {src}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        <p className="text-[11px] leading-relaxed text-slate-500">
-                          {resp.safetyDisclaimer}
-                        </p>
-                      </div>
+                      <HealthGuidanceFooter
+                        compact
+                        evidenceSources={resp.evidenceSources}
+                        safetyDisclaimer={resp.safetyDisclaimer}
+                      />
                     </div>
                   );
                 })}

@@ -15,12 +15,12 @@ export default async function PatientDocumentsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950">
-          Medical Report Reader
+          Medical Documents
         </h1>
         <p className="mt-1 text-pretty text-sm text-slate-600">
-          Upload a lab report from your device, take a photo, or scan a paper
-          document to save it privately or get a clear, plain-English
-          explanation.
+          Upload, photograph, or scan your lab reports and prescriptions into
+          your private vault, view original files, or open any report in Health
+          Guide for a plain-English explanation.
         </p>
       </div>
 
