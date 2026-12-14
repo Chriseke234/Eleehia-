@@ -7,9 +7,14 @@ import {
   AlertTriangle,
   Building2,
   Calendar,
+  Camera,
   Check,
+  ChevronDown,
+  Copy,
   FileHeart,
+  FileImage,
   FileText,
+  Lock,
   LogOut,
   Menu,
   MessageSquare,
@@ -18,11 +23,14 @@ import {
   PanelLeftOpen,
   Paperclip,
   Pencil,
+  RotateCcw,
+  ScanLine,
   Send,
   Settings,
   ShieldAlert,
   Stethoscope,
   Trash2,
+  UploadCloud,
   UserCheck,
   X,
 } from "lucide-react";
@@ -38,9 +46,12 @@ import { submitCompanionQuery } from "@/lib/api/companion-client";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { Button } from "@/components/ui/button";
 import {
+  ACCEPTED_MEDICAL_MIMES,
   type AttachedMedicalDocument,
-  MedicalDocumentCapture,
+  formatDocumentFileSize,
+  MAX_MEDICAL_UPLOAD_BYTES,
 } from "@/components/patient/medical-document-capture";
+import { DocumentScannerModal } from "@/components/patient/document-scanner-modal";
 import { FacilityRecommendationCard } from "@/components/patient/facility-recommendation-card";
 import {
   HealthGuidanceActionColumns,
@@ -129,22 +140,48 @@ export function HealthIntelligenceWorkspace({
   // Composer state
   const [input, setInput] = React.useState(initialPrompt);
   const [includeMyRecords, setIncludeMyRecords] = React.useState(true);
-  const [showAttachmentTray, setShowAttachmentTray] = React.useState(false);
   const [attachedDoc, setAttachedDoc] =
     React.useState<AttachedMedicalDocument | null>(null);
+  const [attachedPreviewUrl, setAttachedPreviewUrl] = React.useState<string | null>(
+    null
+  );
+  const [isDraggingOverChat, setIsDraggingOverChat] = React.useState(false);
+  const [scannerMode, setScannerMode] = React.useState<"photo" | "scan" | null>(
+    null
+  );
   const [saveToVault, setSaveToVault] = React.useState(false);
-  const [documentType, setDocumentType] = React.useState("lab_report");
-  const [documentTitle, setDocumentTitle] = React.useState("");
+  const [documentType] = React.useState("lab_report");
   const [sending, setSending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // Reading flow state: collapsible details & copy feedback per message
+  const [expandedDetails, setExpandedDetails] = React.useState<
+    Record<string, boolean>
+  >({});
+  const [copiedMessageId, setCopiedMessageId] = React.useState<string | null>(
+    null
+  );
 
   // Track which progressive profile suggestions have been confirmed or dismissed
   const [handledSuggestions, setHandledSuggestions] = React.useState<
     Record<string, "saved" | "dismissed" | "saving">
   >({});
 
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const threadEndRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!attachedDoc?.file || !attachedDoc.file.type.startsWith("image/")) {
+      setAttachedPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(attachedDoc.file);
+    setAttachedPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [attachedDoc]);
 
   React.useEffect(() => {
     threadEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -153,8 +190,50 @@ export function HealthIntelligenceWorkspace({
   function clearAttachment() {
     setAttachedDoc(null);
     setSaveToVault(false);
-    setDocumentTitle("");
-    setShowAttachmentTray(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  function attachValidatedFile(
+    file: File | null | undefined,
+    captureSource: AttachedMedicalDocument["captureSource"],
+    pageCount = 1
+  ) {
+    setError(null);
+    if (!file) return;
+    if (!ACCEPTED_MEDICAL_MIMES.includes(file.type)) {
+      setError(
+        "Unsupported file format. Please attach a PDF, JPG, PNG, or WebP report."
+      );
+      return;
+    }
+    if (file.size <= 0 || file.size > MAX_MEDICAL_UPLOAD_BYTES) {
+      setError("Attached medical reports must be smaller than 10 MB.");
+      return;
+    }
+    setAttachedDoc({ file, captureSource, pageCount });
+  }
+
+  async function handleCopyAnswer(msgId: string, resp: EleehiaAIResponse) {
+    const plain = [
+      resp.headline,
+      "",
+      resp.summary,
+      ...(resp.nextSteps.length > 0
+        ? ["", "Recommended Next Steps:", ...resp.nextSteps.map((s) => `- ${s}`)]
+        : []),
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(plain);
+      setCopiedMessageId(msgId);
+      setTimeout(() => {
+        setCopiedMessageId((prev) => (prev === msgId ? null : prev));
+      }, 2000);
+    } catch {
+      // Clipboard unavailable in this context
+    }
   }
 
   function handleStartNewConversation() {
@@ -601,8 +680,40 @@ export function HealthIntelligenceWorkspace({
         </div>
       )}
 
-      {/* Main Conversational Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Main Conversational Column with Chat-Wide Drag & Drop */}
+      <div
+        className="relative flex min-w-0 flex-1 flex-col"
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes("Files")) {
+            e.preventDefault();
+            setIsDraggingOverChat(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget === e.target) {
+            setIsDraggingOverChat(false);
+          }
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDraggingOverChat(false);
+          const dropped = e.dataTransfer.files?.[0];
+          attachValidatedFile(dropped, "device_upload", 1);
+        }}
+      >
+        {isDraggingOverChat && (
+          <div className="pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-[#2E6B4E] bg-[#EAF3EE]/90 backdrop-blur-xs">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[#2E6B4E] shadow-sm">
+              <UploadCloud className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <p className="text-sm font-semibold text-[#1D4E38]">
+              Drop your medical report or photo to attach
+            </p>
+            <p className="text-xs text-slate-600">
+              PDF, JPG, PNG, or WebP · up to 10 MB
+            </p>
+          </div>
+        )}
         {/* Minimal Calm Header */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200/70 bg-[#FAFBF9]/90 px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -758,9 +869,9 @@ export function HealthIntelligenceWorkspace({
                         </div>
                       )}
 
-                      {/* Assistant Editorial Response Header & Main Plain-English Summary */}
+                      {/* Calm Conversational Prose Up Front */}
                       <div className="space-y-3">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2.5">
                           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2E6B4E] text-white">
                             <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
                           </div>
@@ -769,7 +880,7 @@ export function HealthIntelligenceWorkspace({
                           </h3>
                         </div>
 
-                        <p className="text-sm leading-relaxed text-slate-800">
+                        <p className="text-[15px] leading-7 text-slate-800">
                           {resp.summary}
                         </p>
 
@@ -779,9 +890,6 @@ export function HealthIntelligenceWorkspace({
                           />
                         )}
                       </div>
-
-                      {/* Structured Medical Explanations */}
-                      <HealthGuidanceFindingsGrid findings={resp.keyFindings} />
 
                       {/* Verified Hospital Recommendation Cards (Phase 5) */}
                       {resp.facilityRecommendations &&
@@ -918,27 +1026,133 @@ export function HealthIntelligenceWorkspace({
                           </div>
                         )}
 
-                      {/* Next Steps, Questions for Doctor & Clinical Guidelines Footer */}
-                      <HealthGuidanceActionColumns
-                        questionsForDoctor={resp.questionsForDoctor}
-                        nextSteps={resp.nextSteps}
-                      />
+                      {/* Collapsible Clinical Breakdown, Doctor Questions & Guidelines */}
+                      {(() => {
+                        const isExpanded =
+                          resp.redFlagDetected || Boolean(expandedDetails[msg.id]);
+                        const precedingUserMsg = [...messages]
+                          .slice(0, messages.findIndex((m) => m.id === msg.id))
+                          .reverse()
+                          .find((m) => m.role === "user");
 
-                      <HealthGuidanceFooter
-                        compact
-                        evidenceSources={resp.evidenceSources}
-                        safetyDisclaimer={resp.safetyDisclaimer}
-                      />
+                        return (
+                          <div className="space-y-3 pt-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedDetails((prev) => ({
+                                    ...prev,
+                                    [msg.id]: !isExpanded,
+                                  }))
+                                }
+                                aria-expanded={isExpanded}
+                                className="inline-flex h-8 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:border-[#C6DFD2] hover:bg-[#EAF3EE]/40 hover:text-[#1D4E38] cursor-pointer"
+                              >
+                                <ChevronDown
+                                  className={cn(
+                                    "h-3.5 w-3.5 text-slate-400 transition-transform duration-200",
+                                    isExpanded && "rotate-180 text-[#2E6B4E]"
+                                  )}
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  {isExpanded
+                                    ? "Hide clinical breakdown & guidelines"
+                                    : `Clinical breakdown, doctor questions & guidelines (${resp.keyFindings.length})`}
+                                </span>
+                              </button>
+
+                              {/* Copy & Retry Message Actions */}
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleCopyAnswer(msg.id, resp)}
+                                  className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                                  aria-label="Copy response"
+                                >
+                                  {copiedMessageId === msg.id ? (
+                                    <>
+                                      <Check
+                                        className="h-3.5 w-3.5 text-[#2E6B4E]"
+                                        aria-hidden="true"
+                                      />
+                                      <span className="text-[#1D4E38]">Copied</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                      <span>Copy</span>
+                                    </>
+                                  )}
+                                </button>
+
+                                {precedingUserMsg && (
+                                  <button
+                                    type="button"
+                                    disabled={sending}
+                                    onClick={() =>
+                                      void sendMessage(
+                                        precedingUserMsg.content,
+                                        null
+                                      )
+                                    }
+                                    className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer disabled:opacity-40"
+                                    aria-label="Regenerate response"
+                                  >
+                                    <RotateCcw
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Retry</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {isExpanded && (
+                              <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-[#FAFBF9] p-4">
+                                <HealthGuidanceFindingsGrid
+                                  findings={resp.keyFindings}
+                                  heading="Key Takeaways"
+                                />
+                                <HealthGuidanceActionColumns
+                                  questionsForDoctor={resp.questionsForDoctor}
+                                  nextSteps={resp.nextSteps}
+                                />
+                                <HealthGuidanceFooter
+                                  compact
+                                  evidenceSources={resp.evidenceSources}
+                                  safetyDisclaimer={resp.safetyDisclaimer}
+                                />
+                              </div>
+                            )}
+
+                            {!isExpanded && (
+                              <p className="text-[11px] leading-relaxed text-slate-400">
+                                {resp.safetyDisclaimer}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   );
                 })}
 
                 {sending && (
-                  <div className="flex items-center gap-2.5 text-xs text-slate-500">
+                  <div className="flex items-center gap-3 text-xs text-slate-500">
                     <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#EAF3EE] text-[#2E6B4E]">
-                      <Stethoscope className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+                      <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
                     </div>
-                    <span>Reviewing your question and relevant health context...</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>Thinking through your health context</span>
+                      <span className="inline-flex gap-0.5">
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#2E6B4E] [animation-delay:-0.2s]" />
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#2E6B4E] [animation-delay:-0.1s]" />
+                        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#2E6B4E]" />
+                      </span>
+                    </span>
                   </div>
                 )}
 
@@ -948,9 +1162,9 @@ export function HealthIntelligenceWorkspace({
           </div>
         </div>
 
-        {/* Pinned Bottom Message Composer */}
+        {/* Pinned Bottom Message Composer with Inline Preview Chip */}
         <div className="shrink-0 border-t border-slate-200/80 bg-[#FAFBF9]/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md sm:px-6">
-          <div className="mx-auto max-w-3xl space-y-2.5">
+          <div className="mx-auto max-w-3xl space-y-2">
             {error && (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
                 <span className="flex items-center gap-2">
@@ -968,28 +1182,78 @@ export function HealthIntelligenceWorkspace({
               </div>
             )}
 
-            {(showAttachmentTray || attachedDoc) && (
-              <MedicalDocumentCapture
-                compact
-                attached={attachedDoc}
-                onAttach={(doc) => setAttachedDoc(doc)}
-                onClear={clearAttachment}
-                onValidationError={setError}
-                documentType={documentType}
-                onDocumentTypeChange={setDocumentType}
-                saveToVault={saveToVault}
-                onSaveToVaultChange={setSaveToVault}
-                showVaultToggle={true}
-                title={documentTitle}
-                onTitleChange={setDocumentTitle}
-                showTitleInput={false}
-              />
-            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                attachValidatedFile(e.target.files?.[0], "device_upload", 1);
+                e.target.value = "";
+              }}
+              className="sr-only"
+            />
 
             <form
               onSubmit={handleFormSubmit}
               className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xs focus-within:border-[#2E6B4E] focus-within:ring-2 focus-within:ring-[#2E6B4E]/15"
             >
+              {/* Inline Attached Document / Image Preview Chip */}
+              {attachedDoc && (
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE]/45 p-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    {attachedPreviewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={attachedPreviewUrl}
+                        alt="Attached report preview"
+                        className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-[#2E6B4E] ring-1 ring-[#C6DFD2]">
+                        {attachedDoc.file.type.startsWith("image/") ? (
+                          <FileImage className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <FileText className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-slate-900">
+                        {attachedDoc.file.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {formatDocumentFileSize(attachedDoc.file.size)}
+                        {attachedDoc.pageCount > 1
+                          ? ` · ${attachedDoc.pageCount} pages`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200 select-none">
+                      <input
+                        type="checkbox"
+                        checked={saveToVault}
+                        onChange={(e) => setSaveToVault(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
+                      />
+                      <Lock className="h-3 w-3 text-[#2E6B4E]" aria-hidden="true" />
+                      <span>Save copy</span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={clearAttachment}
+                      aria-label="Remove attached report"
+                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900 cursor-pointer"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <textarea
                 ref={textareaRef}
                 rows={2}
@@ -999,28 +1263,44 @@ export function HealthIntelligenceWorkspace({
                 placeholder={
                   attachedDoc
                     ? "Ask a question about your attached medical report (optional)..."
-                    : "Message Eleehia Health Guide — ask about symptoms, lab results, medicines, or verified hospitals..."
+                    : "Message Eleehia Health Guide — or drop a lab report anywhere here..."
                 }
                 className="max-h-36 w-full resize-none bg-transparent px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
 
               <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-1.5 pt-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setShowAttachmentTray((v) => !v)}
-                    className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors cursor-pointer",
-                      showAttachmentTray || attachedDoc
-                        ? "bg-[#EAF3EE] text-[#1D4E38]"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    )}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                    aria-label="Upload file from device"
                   >
-                    <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Attach or Scan Report</span>
+                    <Paperclip className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Upload</span>
                   </button>
 
-                  <label className="hidden cursor-pointer items-center gap-1.5 text-[11px] text-slate-500 select-none sm:inline-flex">
+                  <button
+                    type="button"
+                    onClick={() => setScannerMode("photo")}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                    aria-label="Take a photo of a medical report"
+                  >
+                    <Camera className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Photo</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setScannerMode("scan")}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                    aria-label="Scan a medical document"
+                  >
+                    <ScanLine className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
+                    <span className="hidden sm:inline">Scan</span>
+                  </button>
+
+                  <label className="ml-1 hidden cursor-pointer items-center gap-1.5 text-[11px] text-slate-500 select-none md:inline-flex">
                     <input
                       type="checkbox"
                       checked={includeMyRecords}
@@ -1045,6 +1325,15 @@ export function HealthIntelligenceWorkspace({
           </div>
         </div>
       </div>
+
+      <DocumentScannerModal
+        open={scannerMode !== null}
+        mode={scannerMode ?? "scan"}
+        onClose={() => setScannerMode(null)}
+        onComplete={({ file, captureSource, pageCount }) => {
+          attachValidatedFile(file, captureSource, pageCount);
+        }}
+      />
     </div>
   );
 }
