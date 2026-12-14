@@ -1,7 +1,9 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   type AllowedDocumentMime,
+  type AllowedHealthRecordMime,
   createShortLivedDocumentUrl,
+  validateHealthRecordAttachment,
   validateMedicalDocumentUpload,
 } from "@/lib/security/document-guard";
 import { recordAuditEvent } from "@/lib/security/audit";
@@ -204,6 +206,173 @@ export async function savePatientMedicalDocumentToVault(params: {
     documentId: insertedDoc?.id ? String(insertedDoc.id) : undefined,
     title,
     notice: "Saved privately to your Medical Documents vault.",
+  };
+}
+
+export interface ValidatedHealthRecordFile {
+  sanitizedFileName: string;
+  mimeType: AllowedHealthRecordMime;
+  sizeBytes: number;
+  buffer: Buffer;
+}
+
+/**
+ * Validates a multi-format Health Record file upload (PDF, Word, Pictures,
+ * Spreadsheets, Videos up to 50 MB) with strict magic-byte checks.
+ */
+export async function validateAndPrepareHealthRecordFile(
+  file: File
+): Promise<
+  | { ok: true; payload: ValidatedHealthRecordFile }
+  | { ok: false; error: string }
+> {
+  const arrayBuffer = await file.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  const headerBytes = new Uint8Array(buffer.subarray(0, 64));
+
+  const validation = validateHealthRecordAttachment({
+    fileName: file.name,
+    mimeType: file.type,
+    sizeBytes: buffer.byteLength,
+    headerBytes,
+  });
+
+  if (!validation.valid || !validation.sanitizedFileName) {
+    return {
+      ok: false,
+      error: validation.reason || "Invalid health record file upload.",
+    };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      sanitizedFileName: validation.sanitizedFileName,
+      mimeType: file.type as AllowedHealthRecordMime,
+      sizeBytes: buffer.byteLength,
+      buffer,
+    },
+  };
+}
+
+/**
+ * Stores a validated Health Record file in the private `medical-documents`
+ * Supabase Storage bucket and registers it in `public.medical_documents`.
+ */
+export async function saveHealthRecordFileToStorage(params: {
+  actor: AuthenticatedActor;
+  upload: ValidatedHealthRecordFile;
+  title?: string;
+}): Promise<{
+  saved: boolean;
+  documentId?: string;
+  fileName: string;
+  mimeType: AllowedHealthRecordMime;
+  sizeBytes: number;
+  notice?: string;
+}> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    return {
+      saved: false,
+      fileName: params.upload.sanitizedFileName,
+      mimeType: params.upload.mimeType,
+      sizeBytes: params.upload.sizeBytes,
+      notice: "Storage service is not configured in this environment.",
+    };
+  }
+
+  const { data: patientRow } = await supabase
+    .from("patients")
+    .select("id")
+    .eq("user_id", params.actor.userId)
+    .maybeSingle();
+
+  if (!patientRow?.id) {
+    return {
+      saved: false,
+      fileName: params.upload.sanitizedFileName,
+      mimeType: params.upload.mimeType,
+      sizeBytes: params.upload.sizeBytes,
+      notice: "Patient profile not found.",
+    };
+  }
+
+  const storagePath = `${params.actor.userId}/records/${Date.now()}-${params.upload.sanitizedFileName}`;
+
+  const { error: storageError } = await supabase.storage
+    .from("medical-documents")
+    .upload(storagePath, params.upload.buffer, {
+      contentType: params.upload.mimeType,
+      upsert: false,
+    });
+
+  if (storageError) {
+    return {
+      saved: false,
+      fileName: params.upload.sanitizedFileName,
+      mimeType: params.upload.mimeType,
+      sizeBytes: params.upload.sizeBytes,
+      notice: "Could not upload the file to private storage right now.",
+    };
+  }
+
+  const docTitle =
+    params.title?.trim().slice(0, 120) ||
+    params.upload.sanitizedFileName
+      .replace(/\.[^.]+$/, "")
+      .replace(/[_-]+/g, " ")
+      .trim()
+      .slice(0, 120) ||
+    "Health Record Attachment";
+
+  const { data: insertedDoc, error: dbError } = await supabase
+    .from("medical_documents")
+    .insert({
+      patient_id: patientRow.id,
+      title: docTitle,
+      document_type: "other",
+      storage_bucket: "medical-documents",
+      storage_path: storagePath,
+      mime_type: params.upload.mimeType,
+      file_size_bytes: params.upload.sizeBytes,
+      provenance: "patient_submitted",
+      uploaded_by_user_id: params.actor.userId,
+    })
+    .select("id")
+    .maybeSingle();
+
+  if (dbError) {
+    await supabase.storage.from("medical-documents").remove([storagePath]);
+    return {
+      saved: false,
+      fileName: params.upload.sanitizedFileName,
+      mimeType: params.upload.mimeType,
+      sizeBytes: params.upload.sizeBytes,
+      notice: "Failed to save file metadata.",
+    };
+  }
+
+  await recordAuditEvent({
+    actorUserId: params.actor.userId,
+    actorRole: "patient",
+    patientId: String(patientRow.id),
+    action: "health_record.file_uploaded",
+    resourceType: "medical_document",
+    resourceId: insertedDoc?.id ? String(insertedDoc.id) : undefined,
+    accessContext: "patient_self",
+    metadata: {
+      mimeType: params.upload.mimeType,
+      sizeBytes: params.upload.sizeBytes,
+    },
+  });
+
+  return {
+    saved: true,
+    documentId: insertedDoc?.id ? String(insertedDoc.id) : undefined,
+    fileName: params.upload.sanitizedFileName,
+    mimeType: params.upload.mimeType,
+    sizeBytes: params.upload.sizeBytes,
   };
 }
 

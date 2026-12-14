@@ -3,7 +3,11 @@ import {
   buildPdfFromJpegPages,
   packageScannedPagesToFile,
 } from "@/lib/documents/scan-processor";
-import { matchesMagicBytes } from "@/lib/security/document-guard";
+import {
+  matchesMagicBytes,
+  MAX_HEALTH_RECORD_VIDEO_BYTES,
+  validateHealthRecordAttachment,
+} from "@/lib/security/document-guard";
 import { validateAndPrepareUploadFile } from "@/modules/health-records/document-upload";
 
 // Minimal valid JPEG SOI + APP0 header bytes for testing magic-byte & PDF embedding
@@ -65,5 +69,68 @@ describe("Document scan processor & multi-page PDF packager", () => {
 
   it("throws when attempting to build a PDF with zero pages", () => {
     expect(() => buildPdfFromJpegPages([])).toThrow();
+  });
+});
+
+describe("Multi-format Health Record attachment validation", () => {
+  it("accepts valid Word (.docx/.doc), Spreadsheet (.xlsx/.csv), and Video (.mp4/.webm) files", () => {
+    const docx = validateHealthRecordAttachment({
+      fileName: "discharge-notes.docx",
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      sizeBytes: 120_000,
+      headerBytes: new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]),
+    });
+    expect(docx.valid).toBe(true);
+
+    const legacyDoc = validateHealthRecordAttachment({
+      fileName: "referral.doc",
+      mimeType: "application/msword",
+      sizeBytes: 85_000,
+      headerBytes: new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+    });
+    expect(legacyDoc.valid).toBe(true);
+
+    const csv = validateHealthRecordAttachment({
+      fileName: "bp-log.csv",
+      mimeType: "text/csv",
+      sizeBytes: 4_096,
+      headerBytes: new TextEncoder().encode("date,systolic,diastolic\n2026-12-01,122,78"),
+    });
+    expect(csv.valid).toBe(true);
+
+    const mp4 = validateHealthRecordAttachment({
+      fileName: "physio-walk.mp4",
+      mimeType: "video/mp4",
+      sizeBytes: 32 * 1024 * 1024, // 32 MB allowed for video
+      headerBytes: new Uint8Array([0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70]),
+    });
+    expect(mp4.valid).toBe(true);
+
+    const webm = validateHealthRecordAttachment({
+      fileName: "symptom-clip.webm",
+      mimeType: "video/webm",
+      sizeBytes: 18 * 1024 * 1024,
+      headerBytes: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]),
+    });
+    expect(webm.valid).toBe(true);
+  });
+
+  it("rejects spoofed scripts disguised as CSV and oversized videos over 50 MB", () => {
+    const fakeCsv = validateHealthRecordAttachment({
+      fileName: "evil.csv",
+      mimeType: "text/csv",
+      sizeBytes: 512,
+      headerBytes: new TextEncoder().encode("<script>alert(1)</script>"),
+    });
+    expect(fakeCsv.valid).toBe(false);
+
+    const hugeVideo = validateHealthRecordAttachment({
+      fileName: "huge.mp4",
+      mimeType: "video/mp4",
+      sizeBytes: MAX_HEALTH_RECORD_VIDEO_BYTES + 1,
+      headerBytes: new Uint8Array([0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70]),
+    });
+    expect(hugeVideo.valid).toBe(false);
   });
 });

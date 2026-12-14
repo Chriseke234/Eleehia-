@@ -119,9 +119,6 @@ export function DocumentReaderWorkspace({
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-                Private Document Vault
-              </p>
               <CardTitle>Add a Medical Report or Prescription</CardTitle>
               <CardDescription>
                 Upload a PDF or image from your device, take a photo, or scan a
