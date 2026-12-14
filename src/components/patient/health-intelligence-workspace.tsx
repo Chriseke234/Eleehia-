@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowUp,
   Building2,
   Calendar,
   Camera,
@@ -14,6 +15,7 @@ import {
   FileHeart,
   FileImage,
   FileText,
+  Loader2,
   Lock,
   LogOut,
   Menu,
@@ -23,9 +25,9 @@ import {
   PanelLeftOpen,
   Paperclip,
   Pencil,
+  Plus,
   RotateCcw,
   ScanLine,
-  Send,
   Settings,
   ShieldAlert,
   Stethoscope,
@@ -146,6 +148,7 @@ export function HealthIntelligenceWorkspace({
     null
   );
   const [isDraggingOverChat, setIsDraggingOverChat] = React.useState(false);
+  const [attachMenuOpen, setAttachMenuOpen] = React.useState(false);
   const [scannerMode, setScannerMode] = React.useState<"photo" | "scan" | null>(
     null
   );
@@ -168,8 +171,32 @@ export function HealthIntelligenceWorkspace({
   >({});
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const attachMenuRef = React.useRef<HTMLDivElement | null>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
   const threadEndRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (!attachMenuOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (
+        attachMenuRef.current &&
+        !attachMenuRef.current.contains(e.target as Node)
+      ) {
+        setAttachMenuOpen(false);
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setAttachMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [attachMenuOpen]);
 
   React.useEffect(() => {
     if (!attachedDoc?.file || !attachedDoc.file.type.startsWith("image/")) {
@@ -1195,21 +1222,21 @@ export function HealthIntelligenceWorkspace({
 
             <form
               onSubmit={handleFormSubmit}
-              className="rounded-2xl border border-slate-200 bg-white p-2 shadow-xs focus-within:border-[#2E6B4E] focus-within:ring-2 focus-within:ring-[#2E6B4E]/15"
+              className="rounded-[24px] border border-slate-200/90 bg-white px-3 pb-2.5 pt-2.5 shadow-[0_2px_12px_rgba(15,23,42,0.05)] transition-all focus-within:border-[#2E6B4E]/60 focus-within:ring-2 focus-within:ring-[#2E6B4E]/12"
             >
               {/* Inline Attached Document / Image Preview Chip */}
               {attachedDoc && (
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE]/45 p-2">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C6DFD2] bg-[#EAF3EE]/45 p-2">
                   <div className="flex min-w-0 items-center gap-2.5">
                     {attachedPreviewUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={attachedPreviewUrl}
                         alt="Attached report preview"
-                        className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+                        className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
                       />
                     ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-[#2E6B4E] ring-1 ring-[#C6DFD2]">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#2E6B4E] ring-1 ring-[#C6DFD2]">
                         {attachedDoc.file.type.startsWith("image/") ? (
                           <FileImage className="h-4 w-4" aria-hidden="true" />
                         ) : (
@@ -1230,23 +1257,32 @@ export function HealthIntelligenceWorkspace({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200 select-none">
-                      <input
-                        type="checkbox"
-                        checked={saveToVault}
-                        onChange={(e) => setSaveToVault(e.target.checked)}
-                        className="h-3.5 w-3.5 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
-                      />
-                      <Lock className="h-3 w-3 text-[#2E6B4E]" aria-hidden="true" />
-                      <span>Save copy</span>
-                    </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={saveToVault}
+                      onClick={() => setSaveToVault((prev) => !prev)}
+                      className={cn(
+                        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer select-none",
+                        saveToVault
+                          ? "border-[#2E6B4E] bg-[#2E6B4E] text-white"
+                          : "border-slate-200 bg-white text-slate-600 hover:border-[#C6DFD2] hover:text-[#1D4E38]"
+                      )}
+                    >
+                      {saveToVault ? (
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        <Lock className="h-3 w-3 text-[#2E6B4E]" aria-hidden="true" />
+                      )}
+                      <span>{saveToVault ? "Saving copy" : "Save copy"}</span>
+                    </button>
 
                     <button
                       type="button"
                       onClick={clearAttachment}
                       aria-label="Remove attached report"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-900 cursor-pointer"
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-white hover:text-slate-900 cursor-pointer"
                     >
                       <X className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -1265,61 +1301,168 @@ export function HealthIntelligenceWorkspace({
                     ? "Ask a question about your attached medical report (optional)..."
                     : "Message Eleehia Health Guide — or drop a lab report anywhere here..."
                 }
-                className="max-h-36 w-full resize-none bg-transparent px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                className="max-h-36 w-full resize-none bg-transparent px-1.5 py-1 text-[15px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
 
-              <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-1.5 pt-2">
-                <div className="flex flex-wrap items-center gap-1">
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {/* Compact "+" Attach Popover Menu */}
+                  <div ref={attachMenuRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setAttachMenuOpen((prev) => !prev)}
+                      aria-haspopup="menu"
+                      aria-expanded={attachMenuOpen}
+                      aria-label="Attach medical report, photo, or scan"
+                      className={cn(
+                        "flex h-9 w-9 items-center justify-center rounded-full border transition-all cursor-pointer",
+                        attachMenuOpen
+                          ? "border-[#2E6B4E] bg-[#EAF3EE] text-[#1D4E38]"
+                          : "border-slate-200 bg-slate-50/80 text-slate-600 hover:border-[#C6DFD2] hover:bg-[#EAF3EE]/60 hover:text-[#1D4E38]"
+                      )}
+                    >
+                      <Plus
+                        className={cn(
+                          "h-4 w-4 transition-transform duration-200",
+                          attachMenuOpen && "rotate-45"
+                        )}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {attachMenuOpen && (
+                      <div
+                        role="menu"
+                        aria-label="Attachment options"
+                        className="absolute bottom-full left-0 z-30 mb-2 w-60 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_10px_30px_rgba(15,23,42,0.12)]"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setAttachMenuOpen(false);
+                            fileInputRef.current?.click();
+                          }}
+                          className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#EAF3EE]/60 cursor-pointer"
+                        >
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF3EE] text-[#2E6B4E]">
+                            <Paperclip className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-xs font-semibold text-slate-900">
+                              Upload file
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              PDF, JPG, PNG, or WebP
+                            </span>
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setAttachMenuOpen(false);
+                            setScannerMode("photo");
+                          }}
+                          className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#EAF3EE]/60 cursor-pointer"
+                        >
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF3EE] text-[#2E6B4E]">
+                            <Camera className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-xs font-semibold text-slate-900">
+                              Take photo
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              Snap a prescription or report
+                            </span>
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setAttachMenuOpen(false);
+                            setScannerMode("scan");
+                          }}
+                          className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[#EAF3EE]/60 cursor-pointer"
+                        >
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF3EE] text-[#2E6B4E]">
+                            <ScanLine className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-xs font-semibold text-slate-900">
+                              Scan document
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              Multi-page guided capture
+                            </span>
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Branded Eleehia-Green Health Records Pill Toggle */}
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-                    aria-label="Upload file from device"
+                    role="switch"
+                    aria-checked={includeMyRecords}
+                    onClick={() => setIncludeMyRecords((prev) => !prev)}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-all cursor-pointer select-none",
+                      includeMyRecords
+                        ? "border-[#C6DFD2] bg-[#EAF3EE]/80 text-[#1D4E38] hover:bg-[#EAF3EE]"
+                        : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700"
+                    )}
                   >
-                    <Paperclip className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
-                    <span className="hidden sm:inline">Upload</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setScannerMode("photo")}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-                    aria-label="Take a photo of a medical report"
-                  >
-                    <Camera className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
-                    <span className="hidden sm:inline">Photo</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setScannerMode("scan")}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
-                    aria-label="Scan a medical document"
-                  >
-                    <ScanLine className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
-                    <span className="hidden sm:inline">Scan</span>
-                  </button>
-
-                  <label className="ml-1 hidden cursor-pointer items-center gap-1.5 text-[11px] text-slate-500 select-none md:inline-flex">
-                    <input
-                      type="checkbox"
-                      checked={includeMyRecords}
-                      onChange={(e) => setIncludeMyRecords(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
+                    <FileHeart
+                      className={cn(
+                        "h-3.5 w-3.5 shrink-0",
+                        includeMyRecords ? "text-[#2E6B4E]" : "text-slate-400"
+                      )}
+                      aria-hidden="true"
                     />
-                    <span>Use my health records</span>
-                  </label>
+                    <span className="hidden sm:inline">
+                      {includeMyRecords
+                        ? "Using health records"
+                        : "Health records off"}
+                    </span>
+                    <span className="sm:hidden">
+                      {includeMyRecords ? "Records on" : "Records off"}
+                    </span>
+                    {includeMyRecords && (
+                      <span
+                        className="ml-0.5 h-1.5 w-1.5 rounded-full bg-[#2E6B4E]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
                 </div>
 
-                <Button
+                {/* Circular ArrowUp Send Button */}
+                <button
                   type="submit"
-                  size="sm"
                   disabled={(!input.trim() && !attachedDoc) || sending}
-                  className="h-8 rounded-xl bg-[#2E6B4E] px-3.5 hover:bg-[#24553E]"
+                  aria-label={sending ? "Sending message" : "Send message"}
+                  className={cn(
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all",
+                    (!input.trim() && !attachedDoc) || sending
+                      ? "bg-slate-100 text-slate-400 cursor-not-allowed"
+                      : "bg-[#2E6B4E] text-white shadow-xs hover:bg-[#24553E] active:scale-95 cursor-pointer"
+                  )}
                 >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{sending ? "Sending..." : "Send"}</span>
-                </Button>
+                  {sending ? (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </form>
           </div>

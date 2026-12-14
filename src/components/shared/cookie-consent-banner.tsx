@@ -18,6 +18,7 @@ import {
   type CookieConsentPreferences,
 } from "@/lib/privacy/cookie-consent";
 import { Button } from "@/components/ui/button";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 
 /**
  * Global Cookie Consent Banner & Preferences Dialog.
@@ -233,8 +234,11 @@ export function CookieConsentBanner() {
               </div>
 
               {/* Functional & Preferences */}
-              <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-[#C6DFD2]">
-                <div className="space-y-1">
+              <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-[#C6DFD2]">
+                <label
+                  htmlFor="cookie-preferences-toggle"
+                  className="cursor-pointer space-y-1"
+                >
                   <p className="text-sm font-semibold text-slate-900">
                     Functional &amp; Workspace Preferences
                   </p>
@@ -243,18 +247,22 @@ export function CookieConsentBanner() {
                     active workspace view, filters, and accessibility display
                     choices.
                   </p>
-                </div>
-                <input
-                  type="checkbox"
+                </label>
+                <ToggleSwitch
+                  id="cookie-preferences-toggle"
                   checked={preferencesEnabled}
-                  onChange={(e) => setPreferencesEnabled(e.target.checked)}
-                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
+                  onChange={setPreferencesEnabled}
+                  ariaLabel="Functional and Workspace Preferences"
+                  className="mt-0.5"
                 />
-              </label>
+              </div>
 
               {/* Privacy-First Analytics */}
-              <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-[#C6DFD2]">
-                <div className="space-y-1">
+              <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-[#C6DFD2]">
+                <label
+                  htmlFor="cookie-analytics-toggle"
+                  className="cursor-pointer space-y-1"
+                >
                   <p className="text-sm font-semibold text-slate-900">
                     Reliability &amp; Performance Diagnostics
                   </p>
@@ -263,14 +271,15 @@ export function CookieConsentBanner() {
                     Never records medical records, lab values, or personally
                     identifiable health information.
                   </p>
-                </div>
-                <input
-                  type="checkbox"
+                </label>
+                <ToggleSwitch
+                  id="cookie-analytics-toggle"
                   checked={analyticsEnabled}
-                  onChange={(e) => setAnalyticsEnabled(e.target.checked)}
-                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
+                  onChange={setAnalyticsEnabled}
+                  ariaLabel="Reliability and Performance Diagnostics"
+                  className="mt-0.5"
                 />
-              </label>
+              </div>
 
               <div className="flex items-center gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE]/60 p-3 text-xs text-[#1D4E38]">
                 <ShieldCheck

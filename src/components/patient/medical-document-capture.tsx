@@ -14,6 +14,7 @@ import {
 import type { DocumentCaptureSource } from "@/modules/health-records/document-upload";
 import { DocumentScannerModal } from "@/components/patient/document-scanner-modal";
 import { SelectDropdown } from "@/components/ui/select-dropdown";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 
 export const MAX_MEDICAL_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 export const ACCEPTED_MEDICAL_MIMES = [
@@ -301,22 +302,26 @@ export function MedicalDocumentCapture({
                 )}
 
                 {showVaultToggle && onSaveToVaultChange && (
-                  <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700 select-none">
-                      <input
-                        type="checkbox"
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="inline-flex items-center gap-2.5 text-xs text-slate-700 select-none">
+                      <ToggleSwitch
+                        id="save-copy-to-vault-toggle"
+                        size="sm"
                         checked={saveToVault}
-                        onChange={(e) => onSaveToVaultChange(e.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
+                        onChange={onSaveToVaultChange}
+                        ariaLabel="Also save privately to my Medical Documents"
                       />
-                      <span className="inline-flex items-center gap-1.5">
+                      <label
+                        htmlFor="save-copy-to-vault-toggle"
+                        className="inline-flex cursor-pointer items-center gap-1.5"
+                      >
                         <Lock
                           className="h-3.5 w-3.5 text-[#2E6B4E]"
                           aria-hidden="true"
                         />
-                        Also save privately to my Medical Documents vault
-                      </span>
-                    </label>
+                        Also save privately to my Medical Documents
+                      </label>
+                    </div>
 
                     {!showTitleInput && (
                       <SelectDropdown

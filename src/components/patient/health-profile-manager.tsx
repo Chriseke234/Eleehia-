@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SelectDropdown } from "@/components/ui/select-dropdown";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 
 function TagListEditor({
   label,
@@ -152,32 +153,42 @@ export function HealthProfileManager({
     <form onSubmit={handleSave} className="space-y-6">
       {/* Privacy & Personalisation Control */}
       <Card className="border-[#C6DFD2] bg-[#EAF3EE]/40">
-        <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
-          <div className="space-y-1">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4E38]">
-              <Lock className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
-              Optional &amp; Under Your Control
-            </p>
-            <p className="text-xs leading-relaxed text-slate-700">
-              Every field below is optional. Eleehia only uses relevant details
-              you choose to share so health explanations and facility matches
-              fit your actual context.
-            </p>
+        <CardContent className="flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+          <div className="flex items-start gap-3.5 max-w-xl">
+            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#2E6B4E] ring-1 ring-[#C6DFD2]">
+              <Lock className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-[#1D4E38]">
+                Optional &amp; Under Your Control
+              </p>
+              <p className="text-xs leading-relaxed text-slate-600">
+                Every field below is optional. Eleehia only uses relevant details
+                you choose to share so health explanations and facility matches
+                fit your actual context.
+              </p>
+            </div>
           </div>
-          <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#C6DFD2] bg-white px-3.5 py-2.5 text-xs font-medium text-slate-800 select-none">
-            <input
-              type="checkbox"
+
+          <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-[#C6DFD2]/90 bg-white px-4 py-3 shadow-2xs sm:justify-start">
+            <label
+              htmlFor="personalise-health-guide-toggle"
+              className="cursor-pointer text-xs font-semibold text-slate-800 select-none"
+            >
+              Personalise Health Guide answers
+            </label>
+            <ToggleSwitch
+              id="personalise-health-guide-toggle"
               checked={profile.aiPersonalisationEnabled}
-              onChange={(e) =>
+              onChange={(checked) =>
                 setProfile((p) => ({
                   ...p,
-                  aiPersonalisationEnabled: e.target.checked,
+                  aiPersonalisationEnabled: checked,
                 }))
               }
-              className="h-4 w-4 rounded border-slate-300 text-[#2E6B4E] focus:ring-[#2E6B4E]"
+              ariaLabel="Personalise Health Guide answers"
             />
-            <span>Personalise Health Guide answers</span>
-          </label>
+          </div>
         </CardContent>
       </Card>
 

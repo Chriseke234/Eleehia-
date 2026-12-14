@@ -229,16 +229,27 @@ export async function getPatientSnapshot(
     reason: a.reason as string,
   }));
 
-  const consents: PatientConsentItem[] = (consentRows ?? []).map((c) => ({
-    id: c.id as string,
-    granteeName: c.purpose as string,
-    granteeType: c.grantee_organisation_id ? "hospital" : "professional",
-    scope: c.scope as PatientConsentItem["scope"],
-    purpose: c.purpose as string,
-    grantedAt: c.granted_at as string,
-    expiresAt: (c.expires_at as string | null) ?? null,
-    isActive: !c.revoked_at,
-  }));
+  const consents: PatientConsentItem[] = (consentRows ?? []).map((c) => {
+    const expiresAt = (c.expires_at as string | null) ?? null;
+    const isExpired =
+      expiresAt !== null && Number.isFinite(Date.parse(expiresAt))
+        ? Date.parse(expiresAt) < Date.now()
+        : false;
+    return {
+      id: c.id as string,
+      granteeName:
+        (typeof c.grantee_name === "string" && c.grantee_name.trim()) ||
+        (c.purpose as string),
+      granteeType:
+        (c.grantee_type as PatientConsentItem["granteeType"] | null) ??
+        (c.grantee_organisation_id ? "hospital" : "professional"),
+      scope: c.scope as PatientConsentItem["scope"],
+      purpose: c.purpose as string,
+      grantedAt: c.granted_at as string,
+      expiresAt,
+      isActive: !c.revoked_at && !isExpired,
+    };
+  });
 
   const familyMembers: FamilyMemberProfile[] = (caregiverRows ?? []).map((f) => {
     const pRel = f.patients as
