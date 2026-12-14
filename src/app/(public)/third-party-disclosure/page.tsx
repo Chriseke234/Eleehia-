@@ -58,9 +58,6 @@ export default function ThirdPartyDisclosurePage() {
       <div className="mx-auto max-w-4xl space-y-8 px-4 sm:px-6 lg:px-8">
         {/* Editorial Header */}
         <header className="space-y-3 border-b border-slate-200/80 pb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-            Transparency &amp; Privacy
-          </p>
           <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950 sm:text-4xl">
             Third-Party Disclosure
           </h1>

@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import {
   Cookie,
   ExternalLink,
-  Lock,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
@@ -69,10 +68,6 @@ export default async function PatientPrivacyPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6DFD2] bg-[#EAF3EE]/70 px-3 py-1 font-medium text-[#1D4E38]">
-            <Lock className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
-            Private by Default
-          </span>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 font-medium text-slate-700">
             <ShieldCheck className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
             {activeConsentCount} Active{" "}

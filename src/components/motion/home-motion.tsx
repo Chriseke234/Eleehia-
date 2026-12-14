@@ -36,10 +36,10 @@ export function HeroReveal({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.48,
+        duration: 0.34,
         delay,
         ease: EASE_OUT_STRONG,
       }}
@@ -51,7 +51,7 @@ export function HeroReveal({
 }
 
 /**
- * Hero bento card entrance with subtle tactile lift on hover.
+ * Hero bento card entrance with instantaneous ease-out hover lift (no hover delay).
  */
 export function BentoCardMotion({
   children,
@@ -64,11 +64,14 @@ export function BentoCardMotion({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 18, scale: 0.985 }}
+      initial={{ opacity: 0, y: 14, scale: 0.99 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      whileHover={{ y: -3 }}
+      whileHover={{
+        y: -3,
+        transition: { duration: 0.18, ease: EASE_OUT_STRONG },
+      }}
       transition={{
-        duration: 0.52,
+        duration: 0.38,
         delay,
         ease: EASE_OUT_STRONG,
       }}

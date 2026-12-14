@@ -68,9 +68,6 @@ export default async function DoctorDashboardPage() {
       <header className="space-y-5 border-b border-slate-200/90 pb-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-              Doctor Desk
-            </p>
             <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950 sm:text-4xl">
               {snapshot.clinicianProfile.fullName}
             </h1>

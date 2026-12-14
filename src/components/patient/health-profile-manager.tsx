@@ -159,13 +159,12 @@ export function HealthProfileManager({
               <Lock className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-[#1D4E38]">
-                Optional &amp; Under Your Control
+              <p className="text-sm font-semibold text-slate-900">
+                Health Guide personalisation
               </p>
               <p className="text-xs leading-relaxed text-slate-600">
-                Every field below is optional. Eleehia only uses relevant details
-                you choose to share so health explanations and facility matches
-                fit your actual context.
+                All fields below are optional. When enabled, saved details tailor
+                Health Guide explanations and facility matches.
               </p>
             </div>
           </div>

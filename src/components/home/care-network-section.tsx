@@ -27,10 +27,7 @@ export function CareNetworkSection() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         {/* Balanced Editorial Section Header */}
         <ScrollReveal className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div className="max-w-xl space-y-2.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#2E6B4E]">
-              Built For Every Part of Care
-            </p>
+          <div className="max-w-xl">
             <h2 className="font-editorial text-balance text-3xl font-normal text-slate-950 sm:text-4xl sm:leading-[1.12]">
               One calm home for patients and the care teams who serve them
             </h2>
@@ -155,7 +152,7 @@ export function CareNetworkSection() {
           {/* 03 · Hospitals & Clinics (Wide Featured Warm-Sage Card) */}
           <ScrollReveal delay={0.1} className="lg:col-span-7">
             <Link
-              href="/hospital"
+              href="/hospital/onboarding"
               className="group grid h-full overflow-hidden rounded-2xl border border-emerald-200/70 bg-[#EDF5F0] shadow-xs transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1 hover:shadow-md sm:grid-cols-12"
             >
               <div className="flex flex-col justify-between p-6 sm:col-span-7 sm:p-7">
@@ -315,7 +312,7 @@ export function CareNetworkSection() {
           {/* 06 · Trust & Verification (Crisp Editorial White Card) */}
           <ScrollReveal delay={0.22} className="lg:col-span-6">
             <Link
-              href="/admin"
+              href="/discover"
               className="group flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1 hover:border-emerald-300/80 hover:shadow-md sm:p-7"
             >
               <div className="space-y-4">
@@ -348,7 +345,7 @@ export function CareNetworkSection() {
               </div>
 
               <span className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2E6B4E]">
-                Open Verification Desk
+                Browse Verified Directory
                 <ArrowUpRight
                   className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                   aria-hidden="true"

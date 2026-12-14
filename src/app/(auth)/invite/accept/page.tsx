@@ -6,7 +6,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Loader2,
-  MailCheck,
   ShieldAlert,
 } from "lucide-react";
 
@@ -40,10 +39,6 @@ export default function AcceptInvitationPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <p className="inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-          <MailCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          Team Invitation
-        </p>
         <h1 className="font-editorial text-3xl font-normal tracking-tight text-slate-950">
           Accept Your Invitation
         </h1>

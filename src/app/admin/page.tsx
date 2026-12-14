@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Building2,
   Landmark,
-  Lock,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -48,9 +47,6 @@ export default async function AdminDashboardPage() {
       <header className="space-y-5 border-b border-slate-200/90 pb-6">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-              Platform Governance
-            </p>
             <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950 sm:text-4xl">
               Executive Operations Overview
             </h1>
@@ -121,16 +117,6 @@ export default async function AdminDashboardPage() {
           </div>
         </dl>
       </header>
-
-      {/* Clinical Privacy Boundary Banner */}
-      <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200/90 bg-amber-50/50 px-4 py-3 text-xs text-amber-950">
-        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-        <p>
-          <strong>Clinical Privacy Boundary Enforced:</strong> Platform
-          administration permissions never grant automatic access to patient
-          clinical records or personal health documents.
-        </p>
-      </div>
 
       {/* Priority Workstreams */}
       <DashboardSection delay={0.04}>

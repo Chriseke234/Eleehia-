@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Lock, ShieldAlert, UserPlus } from "lucide-react";
+import { CheckCircle2, ShieldAlert, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -60,10 +60,6 @@ export function DirectionalSharingPanel() {
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#1D4E38]">
-          <Lock className="h-4 w-4" aria-hidden="true" />
-          Private by Default
-        </div>
         <CardTitle className="text-lg">
           Connect an adult family member
         </CardTitle>

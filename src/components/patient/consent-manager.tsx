@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
-  Lock,
   Plus,
   ShieldCheck,
   ShieldOff,
@@ -618,17 +617,6 @@ export function ConsentManager({
             })}
           </div>
         )}
-
-        {/* Privacy Guarantee Strip */}
-        <div className="flex items-start gap-3 rounded-2xl border border-[#C6DFD2] bg-[#EAF3EE]/45 p-3.5 text-xs text-[#1D4E38]">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2E6B4E]" aria-hidden="true" />
-          <p className="text-pretty leading-relaxed">
-            <strong>Your Privacy Comes First:</strong> Nobody — not even
-            hospital staff or Eleehia support — can open your medical records
-            unless you have explicitly approved them. Every change is logged
-            below in your immutable access history.
-          </p>
-        </div>
       </CardContent>
     </Card>
   );

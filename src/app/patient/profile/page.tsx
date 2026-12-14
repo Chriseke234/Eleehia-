@@ -19,10 +19,7 @@ export default async function PatientProfilePage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-          Personal Health Profile
-        </p>
-        <h1 className="mt-1 font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950">
+        <h1 className="font-editorial text-balance text-3xl font-normal tracking-tight text-slate-950">
           My Health Profile
         </h1>
         <p className="mt-1 text-pretty text-sm text-slate-600">

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, Lock, ShieldAlert } from "lucide-react";
+import { Loader2, ShieldAlert } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   AUTH_INPUT_CLASS,
@@ -27,27 +27,28 @@ export default function AdminLoginPage() {
       return;
     }
 
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
 
-    if (signInError) {
+      if (signInError) {
+        setLoading(false);
+        setError(signInError.message);
+        return;
+      }
+
+      window.location.assign("/admin");
+    } catch {
       setLoading(false);
-      setError(signInError.message);
-      return;
+      setError("Network error while signing in. Please check your connection and try again.");
     }
-
-    window.location.assign("/admin");
   }
 
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <p className="inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-          Restricted Access
-        </p>
         <h1 className="font-editorial text-3xl font-normal tracking-tight text-slate-950">
           Eleehia Administration
         </h1>
@@ -119,6 +120,27 @@ export default function AdminLoginPage() {
           </span>
         </button>
       </form>
+
+      <div className="space-y-1.5 border-t border-slate-100 pt-5 text-center text-xs text-slate-500">
+        <p>
+          Looking for patient or provider sign-in?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-[#1D4E38] hover:underline"
+          >
+            Go to Sign In
+          </Link>
+        </p>
+        <p>
+          New patient?{" "}
+          <Link
+            href="/signup"
+            className="font-medium text-slate-700 hover:text-[#2E6B4E] hover:underline"
+          >
+            Create a personal account
+          </Link>
+        </p>
+      </div>
     </div>
   );
 }

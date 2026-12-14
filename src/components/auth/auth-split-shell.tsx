@@ -3,13 +3,11 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 import { motion, MotionConfig } from "motion/react";
-import { Lock, ShieldCheck } from "lucide-react";
 import { BrandLogo } from "@/components/shared/brand-logo";
 
 const EASE_OUT_STRONG = [0.23, 1, 0.32, 1] as const;
 
 interface AuthEditorialScene {
-  eyebrow: string;
   headlineTop: string;
   headlineBottom: string;
   subline: string;
@@ -20,7 +18,6 @@ interface AuthEditorialScene {
 function getEditorialScene(pathname: string): AuthEditorialScene {
   if (pathname.startsWith("/doctor")) {
     return {
-      eyebrow: "Clinician Network",
       headlineTop: "Modern Care",
       headlineBottom: "With Clear Context.",
       subline:
@@ -32,7 +29,6 @@ function getEditorialScene(pathname: string): AuthEditorialScene {
   }
   if (pathname.startsWith("/hospital")) {
     return {
-      eyebrow: "Facility Operations",
       headlineTop: "Built For",
       headlineBottom: "Modern Clinics.",
       subline:
@@ -44,7 +40,6 @@ function getEditorialScene(pathname: string): AuthEditorialScene {
   }
   if (pathname.startsWith("/admin")) {
     return {
-      eyebrow: "Platform Governance",
       headlineTop: "Verified Trust",
       headlineBottom: "At Every Step.",
       subline:
@@ -56,7 +51,6 @@ function getEditorialScene(pathname: string): AuthEditorialScene {
   }
   if (pathname.startsWith("/invite")) {
     return {
-      eyebrow: "Team Invitation",
       headlineTop: "Join Your",
       headlineBottom: "Care Team.",
       subline:
@@ -67,7 +61,6 @@ function getEditorialScene(pathname: string): AuthEditorialScene {
     };
   }
   return {
-    eyebrow: "Personal Health",
     headlineTop: "Your Health,",
     headlineBottom: "Always In Your Hands.",
     subline:
@@ -103,7 +96,7 @@ export function AuthSplitShell({ children }: { children: React.ReactNode }) {
           className="relative z-10 flex w-full max-w-[1060px] flex-col overflow-hidden rounded-[28px] bg-white p-2.5 shadow-[0_24px_70px_-24px_rgba(15,23,42,0.16)] ring-1 ring-slate-200/80 sm:p-3 lg:min-h-[660px] lg:flex-row"
         >
           {/* Left Editorial Visual Panel (Desktop) */}
-          <aside className="relative hidden overflow-hidden rounded-[22px] bg-[#0D2319] lg:flex lg:w-[46%] lg:flex-col lg:justify-between">
+          <aside className="relative hidden overflow-hidden rounded-[22px] bg-[#0D2319] lg:flex lg:w-[46%] lg:flex-col lg:justify-end">
             {/* Real Editorial Healthcare Unsplash Photo */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -114,44 +107,25 @@ export function AuthSplitShell({ children }: { children: React.ReactNode }) {
             {/* Deep Botanical Gradient Scrim for 7:1+ Text Contrast */}
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-b from-[#0C2117]/80 via-[#153B29]/55 to-[#091811]/95"
+              className="absolute inset-0 bg-gradient-to-b from-[#0C2117]/60 via-[#153B29]/50 to-[#091811]/95"
             />
 
-            {/* Top Eyebrow + Hairline Rule */}
-            <div className="relative z-10 flex items-center gap-3 px-8 pt-8">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#C6DFD2]">
-                {scene.eyebrow}
-              </span>
-              <span className="h-px flex-1 bg-white/25" aria-hidden="true" />
-            </div>
-
-            {/* Bottom Editorial Serif Headline & Trust Strip */}
+            {/* Bottom Editorial Serif Headline */}
             <motion.div
               key={pathname}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, ease: EASE_OUT_STRONG }}
-              className="relative z-10 space-y-4 px-8 pb-8"
+              transition={{ duration: 0.24, ease: EASE_OUT_STRONG }}
+              className="relative z-10 space-y-3.5 px-8 pb-9"
             >
               <h2 className="font-editorial text-[40px] font-normal leading-[1.08] tracking-tight text-white">
                 {scene.headlineTop}
                 <br />
                 {scene.headlineBottom}
               </h2>
-              <p className="max-w-xs text-xs leading-relaxed text-emerald-50/80">
+              <p className="max-w-xs text-xs leading-relaxed text-emerald-50/85">
                 {scene.subline}
               </p>
-
-              <div className="flex flex-wrap items-center gap-2 pt-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-emerald-50 backdrop-blur-sm">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#8DD3AF]" aria-hidden="true" />
-                  NDPR Privacy Protected
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-emerald-50 backdrop-blur-sm">
-                  <Lock className="h-3 w-3 text-[#8DD3AF]" aria-hidden="true" />
-                  Patient-Controlled Access
-                </span>
-              </div>
             </motion.div>
           </aside>
 
@@ -171,14 +145,8 @@ export function AuthSplitShell({ children }: { children: React.ReactNode }) {
               {children}
             </motion.main>
 
-            <footer className="flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400">
-              <ShieldCheck
-                className="h-3.5 w-3.5 shrink-0 text-[#2E6B4E]"
-                aria-hidden="true"
-              />
-              <span>
-                Your personal health information stays private and encrypted.
-              </span>
+            <footer className="text-center text-[11px] text-slate-400">
+              © {new Date().getFullYear()} Eleehia Health
             </footer>
           </div>
         </motion.div>

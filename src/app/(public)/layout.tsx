@@ -2,7 +2,6 @@ import Link from "next/link";
 import { PublicNavbar } from "@/components/navigation/public-navbar";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { CookiePreferencesTrigger } from "@/components/shared/cookie-preferences-trigger";
-import { ShieldCheck } from "lucide-react";
 
 export default function PublicLayout({
   children,
@@ -40,8 +39,8 @@ export default function PublicLayout({
                 Care Providers
               </p>
               <ul className="mt-3 space-y-2 text-sm text-slate-600">
-                <li><Link href="/professional" className="hover:text-emerald-800">Doctors</Link></li>
-                <li><Link href="/hospital" className="hover:text-emerald-800">Hospitals &amp; Clinics</Link></li>
+                <li><Link href="/doctor/onboarding" className="hover:text-emerald-800">Doctors</Link></li>
+                <li><Link href="/hospital/onboarding" className="hover:text-emerald-800">Hospitals &amp; Clinics</Link></li>
                 <li><Link href="/laboratory" className="hover:text-emerald-800">Laboratories</Link></li>
                 <li><Link href="/pharmacy" className="hover:text-emerald-800">Pharmacies</Link></li>
               </ul>
@@ -60,10 +59,6 @@ export default function PublicLayout({
 
           <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-slate-200/70 pt-6 text-xs text-slate-500 sm:flex-row sm:items-center">
             <p>© {new Date().getFullYear()} Eleehia Health. All rights reserved.</p>
-            <span className="inline-flex items-center gap-1.5 text-slate-600">
-              <ShieldCheck className="h-4 w-4 text-[#2E6B4E]" aria-hidden="true" />
-              Private by default · You choose who sees your health records
-            </span>
           </div>
         </div>
       </footer>

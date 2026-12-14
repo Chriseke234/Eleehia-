@@ -26,6 +26,19 @@ const AUTH_GATE_PATHS = new Set([
  * their active workspace with zero login-form flash.
  */
 export async function updateSupabaseSession(request: NextRequest) {
+  // If Supabase OAuth or email confirmation falls back to `/?code=...`,
+  // forward seamlessly to `/auth/callback` so the session is exchanged.
+  if (
+    request.nextUrl.pathname === "/" &&
+    request.nextUrl.searchParams.has("code")
+  ) {
+    const callbackUrl = new URL("/auth/callback", request.url);
+    request.nextUrl.searchParams.forEach((value, key) => {
+      callbackUrl.searchParams.set(key, value);
+    });
+    return NextResponse.redirect(callbackUrl);
+  }
+
   let response = NextResponse.next({ request });
   const refreshedCookies: CookieToSet[] = [];
 

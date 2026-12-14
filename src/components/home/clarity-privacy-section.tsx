@@ -8,7 +8,6 @@ import {
   ArrowRight,
   CheckCircle2,
   FileText,
-  Lock,
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -110,10 +109,6 @@ export function ClarityPrivacySection() {
         {/* Left Column: Clarity When It Matters + Live Plain-English Preview */}
         <ScrollReveal delay={0} className="space-y-6 lg:col-span-6">
           <div className="space-y-3.5">
-            <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-300">
-              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-              Clarity When It Matters
-            </p>
             <h2 className="font-editorial text-balance text-3xl font-normal text-white sm:text-4xl sm:leading-[1.12]">
               Understand every lab result and visit note — without guesswork
             </h2>
@@ -220,10 +215,6 @@ export function ClarityPrivacySection() {
           className="rounded-2xl border border-white/25 bg-white/95 p-6 shadow-2xl backdrop-blur-md sm:p-8 lg:col-span-6 space-y-6"
         >
           <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#2E6B4E]">
-              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-              Private By Default
-            </div>
             <h3 className="font-editorial text-balance text-2xl font-normal text-slate-950 sm:text-3xl">
               Your records stay yours — at every clinic you visit
             </h3>

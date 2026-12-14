@@ -34,13 +34,6 @@ export default function LandingPage() {
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-16 lg:px-8">
           <div className="mx-auto max-w-2xl space-y-5 text-center">
             <HeroReveal delay={0}>
-              <p className="inline-flex items-center gap-2 rounded-full border border-[#C6DFD2] bg-[#EAF3EE]/60 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#1D4E38]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
-                Personal, Family &amp; Clinical Care
-              </p>
-            </HeroReveal>
-
-            <HeroReveal delay={0.06}>
               <h1 className="font-editorial text-balance text-4xl font-normal tracking-tight text-slate-950 sm:text-6xl sm:leading-[1.06]">
                 Understand Your Health.
                 <br />
@@ -48,7 +41,7 @@ export default function LandingPage() {
               </h1>
             </HeroReveal>
 
-            <HeroReveal delay={0.12}>
+            <HeroReveal delay={0.08}>
               <p className="mx-auto max-w-xl text-pretty text-sm leading-relaxed text-slate-600 sm:text-base">
                 Keep your lab reports, prescriptions, emergency details, and
                 clinic visits in one calm, private home — backed by plain-language
@@ -57,7 +50,7 @@ export default function LandingPage() {
             </HeroReveal>
 
             <HeroReveal
-              delay={0.18}
+              delay={0.14}
               className="flex flex-wrap items-center justify-center gap-3 pt-2"
             >
               <Link
@@ -211,26 +204,21 @@ export default function LandingPage() {
             </BentoCardMotion>
           </div>
 
-          {/* Regulatory & Privacy Verification Trust Strip */}
-          <HeroReveal delay={0.42}>
-            <div className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-[#FAFBF9] px-5 py-4 lg:flex-row">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
-                Verified Healthcare Standards
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {REGULATORY_BADGES.map((item) => (
-                  <span
-                    key={item.code}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] text-slate-600"
-                  >
-                    <strong className="font-semibold text-[#1D4E38]">
-                      {item.code}
-                    </strong>
-                    <span className="hidden sm:inline text-slate-400">·</span>
-                    <span className="hidden sm:inline">{item.label}</span>
-                  </span>
-                ))}
-              </div>
+          {/* Regulatory Verification Strip */}
+          <HeroReveal delay={0.36}>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-[#FAFBF9] px-5 py-4">
+              {REGULATORY_BADGES.map((item) => (
+                <span
+                  key={item.code}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] text-slate-600"
+                >
+                  <strong className="font-semibold text-[#1D4E38]">
+                    {item.code}
+                  </strong>
+                  <span className="hidden sm:inline text-slate-400">·</span>
+                  <span className="hidden sm:inline">{item.label}</span>
+                </span>
+              ))}
             </div>
           </HeroReveal>
         </section>

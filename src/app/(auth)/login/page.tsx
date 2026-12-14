@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { resolvePostAuthDestination } from "@/lib/security/auth-routing";
 import type { AppRole } from "@/types/domain";
@@ -20,6 +20,12 @@ function LoginFormInner() {
   const [password, setPassword] = React.useState("");
   const [rememberMe, setRememberMe] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [unconfirmedEmail, setUnconfirmedEmail] = React.useState<string | null>(
+    null
+  );
+  const [resendingConfirmation, setResendingConfirmation] =
+    React.useState(false);
+  const [resendNotice, setResendNotice] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
   const statusNotice =
@@ -33,9 +39,40 @@ function LoginFormInner() {
             ? "Your password has been updated. Sign in with your new password."
             : null;
 
+  async function handleResendConfirmation() {
+    if (!unconfirmedEmail) return;
+    setResendingConfirmation(true);
+    setResendNotice(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return;
+      const { error: resendError } = await supabase.auth.resend({
+        type: "signup",
+        email: unconfirmedEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/patient`,
+        },
+      });
+      if (resendError) {
+        setError(resendError.message);
+      } else {
+        setError(null);
+        setResendNotice(
+          `Confirmation link sent to ${unconfirmedEmail}. Please check your inbox and spam folder.`
+        );
+      }
+    } catch {
+      setError("Could not resend the confirmation email. Please try again.");
+    } finally {
+      setResendingConfirmation(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setResendNotice(null);
+    setUnconfirmedEmail(null);
     setLoading(true);
 
     const supabase = createSupabaseBrowserClient();
@@ -45,14 +82,30 @@ function LoginFormInner() {
       return;
     }
 
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    const trimmedEmail = email.trim();
+    try {
+      const { error: authError } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
 
-    if (authError) {
+      if (authError) {
+        setLoading(false);
+        if (authError.message.toLowerCase().includes("email not confirmed")) {
+          setUnconfirmedEmail(trimmedEmail);
+          setError(
+            "Your email address is not confirmed yet. Check your inbox or resend a fresh confirmation link below."
+          );
+        } else {
+          setError(authError.message);
+        }
+        return;
+      }
+    } catch {
       setLoading(false);
-      setError(authError.message);
+      setError(
+        "Unable to reach the sign-in service. Please check your internet connection and try again."
+      );
       return;
     }
 
@@ -172,10 +225,32 @@ function LoginFormInner() {
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+            className="space-y-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
           >
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{error}</span>
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+            {unconfirmedEmail && (
+              <button
+                type="button"
+                disabled={resendingConfirmation}
+                onClick={() => void handleResendConfirmation()}
+                className="ml-6 inline-flex items-center gap-1.5 font-semibold text-[#1D4E38] hover:underline cursor-pointer disabled:opacity-60"
+              >
+                {resendingConfirmation ? "Sending..." : "Resend confirmation email"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {resendNotice && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE] p-3 text-xs text-[#1D4E38]"
+          >
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{resendNotice}</span>
           </div>
         )}
 

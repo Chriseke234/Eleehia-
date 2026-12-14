@@ -32,10 +32,7 @@ export default async function DoctorPracticePage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-          Practice Management
-        </p>
-        <h1 className="mt-1 font-editorial text-3xl font-normal tracking-tight text-slate-950">
+        <h1 className="font-editorial text-3xl font-normal tracking-tight text-slate-950">
           Practice, Affiliations &amp; Earnings
         </h1>
         <p className="mt-1 text-sm text-slate-600">
