@@ -313,7 +313,7 @@ export function identifyMissingContextQuestions(params: {
   ) {
     if (
       (!profile || (!profile.preferredCity && !profile.preferredState)) &&
-      !/\b(lagos|abuja|port harcourt|ibadan|kano|enugu|kaduna|benin|owerri)\b/i.test(
+      !/\b(abia|adamawa|akwa ibom|anambra|bauchi|bayelsa|benue|borno|cross river|delta|ebonyi|edo|ekiti|enugu|fct|abuja|gombe|imo|jigawa|kaduna|kano|katsina|kebbi|kogi|kwara|lagos|nasarawa|niger|ogun|ondo|osun|oyo|plateau|rivers|sokoto|taraba|yobe|zamfara|port harcourt|ibadan|benin|owerri|warri|calabar|uyo|jos|abeokuta|ilorin|onitsha|aba|akure|osogbo|maiduguri|zaria|asaba|lokoja|makurdi|minna|yola|yenagoa|abakaliki|awka|lafia|jalingo|damaturu|gusau|dutse)\b/i.test(
         lower
       )
     ) {

@@ -25,6 +25,10 @@ import {
   type PractitionerCategoryId,
 } from "@/modules/professionals/cadres";
 import { formatNgn } from "@/lib/utilities/format";
+import {
+  NIGERIAN_STATES,
+  matchesNigerianState,
+} from "@/lib/constants/nigeria-states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -127,8 +131,7 @@ export function DiscoveryExplorer({
       inst.name.toLowerCase().includes(q) ||
       inst.city.toLowerCase().includes(q) ||
       inst.specialties.some((s) => s.toLowerCase().includes(q));
-    const matchesState =
-      stateFilter === "all" || inst.state.toLowerCase() === stateFilter;
+    const matchesState = matchesNigerianState(inst.state, stateFilter);
     const matchesType =
       typeFilter === "all" || inst.orgType === typeFilter;
     return matchesQ && matchesState && matchesType;
@@ -141,8 +144,7 @@ export function DiscoveryExplorer({
       doc.fullName.toLowerCase().includes(q) ||
       doc.specialty.toLowerCase().includes(q) ||
       doc.hospitalName.toLowerCase().includes(q);
-    const matchesState =
-      stateFilter === "all" || doc.state.toLowerCase() === stateFilter;
+    const matchesState = matchesNigerianState(doc.state, stateFilter);
     const matchesCategory =
       !allowedSpecialtiesForCategory ||
       allowedSpecialtiesForCategory.has(doc.specialty.toLowerCase()) ||
@@ -194,8 +196,10 @@ export function DiscoveryExplorer({
                 onChange={setStateFilter}
                 options={[
                   { value: "all", label: "All States" },
-                  { value: "lagos", label: "Lagos" },
-                  { value: "fct abuja", label: "FCT Abuja" },
+                  ...NIGERIAN_STATES.map((state) => ({
+                    value: state.toLowerCase(),
+                    label: state,
+                  })),
                 ]}
               />
             </div>

@@ -382,8 +382,8 @@ export function WorkspaceShell({
               <div className="lg:hidden">
                 <BrandLogo href={config.basePath} size="sm" />
               </div>
-              <div className="hidden min-w-0 items-center gap-2.5 lg:flex">
-                <p className="truncate text-xs font-semibold uppercase tracking-[0.12em] text-[#2E6B4E]">
+              <div className="hidden min-w-0 items-center gap-2 lg:flex">
+                <p className="truncate text-xs font-semibold text-slate-900">
                   {config.shortName}
                 </p>
                 <span className="text-slate-300" aria-hidden="true">
@@ -421,9 +421,9 @@ export function WorkspaceShell({
 
           <main
             id="main-content"
-            className="flex-1 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:py-7"
+            className="flex-1 px-4 pb-28 pt-7 sm:px-8 sm:pt-8 lg:px-12 lg:py-10"
           >
-            <div className="mx-auto max-w-6xl">
+            <div className="mx-auto max-w-[1160px] [&>*>div.space-y-6]:space-y-8">
               <DashboardPageTransition routeKey={pathname}>
                 {children}
               </DashboardPageTransition>

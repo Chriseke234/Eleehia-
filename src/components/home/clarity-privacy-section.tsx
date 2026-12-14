@@ -73,10 +73,29 @@ const INITIAL_SHARING = [
  */
 export function ClarityPrivacySection() {
   const [activeLabId, setActiveLabId] = React.useState<string>(LAB_EXAMPLES[0].id);
+  const [isPaused, setIsPaused] = React.useState(false);
   const [sharingList, setSharingList] = React.useState(INITIAL_SHARING);
 
   const activeLab =
     LAB_EXAMPLES.find((item) => item.id === activeLabId) ?? LAB_EXAMPLES[0];
+
+  // Auto-cycle gently through lab examples; pause whenever the user hovers or interacts.
+  React.useEffect(() => {
+    if (isPaused) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveLabId((currentId) => {
+        const idx = LAB_EXAMPLES.findIndex((item) => item.id === currentId);
+        return LAB_EXAMPLES[(idx + 1) % LAB_EXAMPLES.length].id;
+      });
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [isPaused]);
 
   function toggleSharing(id: string) {
     setSharingList((prev) =>
@@ -119,67 +138,135 @@ export function ClarityPrivacySection() {
             </p>
           </div>
 
-          {/* Interactive Plain-English Lab Breakdown Card */}
-          <div className="rounded-2xl border border-white/15 bg-white/10 p-5 text-white backdrop-blur-md">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
+          {/* Interactive Animated Plain-English Lab Breakdown Card */}
+          <div
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+            onFocusCapture={() => setIsPaused(true)}
+            onBlurCapture={() => setIsPaused(false)}
+            className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/10 p-5 text-white shadow-[0_18px_40px_-20px_rgba(0,0,0,0.45)] backdrop-blur-md sm:p-6"
+          >
+            <div className="relative flex flex-wrap items-center justify-between gap-2.5 border-b border-white/15 pb-3.5">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-200">
                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                 Tap a result to see how Eleehia explains it
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div
+                role="tablist"
+                aria-label="Sample lab results"
+                className="flex flex-wrap gap-1.5"
+              >
                 {LAB_EXAMPLES.map((item) => {
                   const selected = item.id === activeLab.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveLabId(item.id)}
-                      className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 cursor-pointer ${
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setActiveLabId(item.id);
+                        setIsPaused(true);
+                      }}
+                      className={`relative rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors duration-150 active:scale-[0.97] cursor-pointer ${
                         selected
-                          ? "bg-white text-[#0B2B1E]"
+                          ? "text-[#0B2B1E]"
                           : "bg-white/10 text-emerald-100 hover:bg-white/20"
                       }`}
                     >
-                      {item.label}
+                      {selected && (
+                        <motion.span
+                          layoutId="clarity-active-lab-pill"
+                          transition={{
+                            type: "spring",
+                            stiffness: 460,
+                            damping: 34,
+                            mass: 0.8,
+                          }}
+                          className="absolute inset-0 rounded-lg bg-white shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{item.label}</span>
                     </button>
                   );
                 })}
               </div>
+
+              {/* Subtle auto-advance hairline indicator */}
+              {!isPaused && (
+                <motion.span
+                  key={`progress-${activeLab.id}`}
+                  aria-hidden="true"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 4.5, ease: "linear" }}
+                  style={{ transformOrigin: "left center" }}
+                  className="pointer-events-none absolute -bottom-px left-0 right-0 h-[1.5px] bg-emerald-300/70"
+                />
+              )}
             </div>
 
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeLab.id}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.22, ease: EASE_OUT_STRONG }}
-                className="mt-4 space-y-3"
+                initial={{ opacity: 0, y: 8, filter: "blur(3px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                exit={{ opacity: 0, y: -6, filter: "blur(2px)" }}
+                transition={{ duration: 0.24, ease: EASE_OUT_STRONG }}
+                className="mt-4 space-y-3.5"
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <div>
                     <p className="text-xs text-emerald-200/80">
                       {activeLab.label}
                     </p>
-                    <p className="tabular-nums text-2xl font-semibold tracking-tight text-white">
+                    <p className="mt-0.5 tabular-nums text-2xl font-semibold tracking-tight text-white">
                       {activeLab.reading}
                     </p>
                   </div>
-                  <span className="rounded-md bg-emerald-400/20 px-2.5 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-300/30">
+                  <motion.span
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{
+                      duration: 0.22,
+                      delay: 0.05,
+                      ease: EASE_OUT_STRONG,
+                    }}
+                    className="rounded-md bg-emerald-400/20 px-2.5 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-300/30"
+                  >
                     {activeLab.status}
-                  </span>
+                  </motion.span>
                 </div>
 
-                <p className="text-pretty text-xs leading-relaxed text-white/90 sm:text-sm">
+                <motion.p
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.22,
+                    delay: 0.06,
+                    ease: EASE_OUT_STRONG,
+                  }}
+                  className="text-pretty text-xs leading-relaxed text-white/90 sm:text-sm"
+                >
                   {activeLab.plainEnglish}
-                </p>
+                </motion.p>
 
-                <div className="rounded-xl bg-[#071D14]/60 px-3.5 py-2.5 text-xs text-emerald-100/90">
+                <motion.div
+                  initial={{ opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: 0.24,
+                    delay: 0.1,
+                    ease: EASE_OUT_STRONG,
+                  }}
+                  className="rounded-xl border border-white/10 bg-[#071D14]/65 px-3.5 py-2.5 text-xs text-emerald-100/90"
+                >
                   <span className="font-semibold text-emerald-300">
                     Question for your doctor:{" "}
                   </span>
                   &ldquo;{activeLab.doctorQuestion}&rdquo;
-                </div>
+                </motion.div>
               </motion.div>
             </AnimatePresence>
           </div>

@@ -12,6 +12,7 @@ import type {
   PregnancyStatus,
   ProgressivePatientProfile,
 } from "@/modules/health-records/patient-profile";
+import { NIGERIAN_STATES } from "@/lib/constants/nigeria-states";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -490,15 +491,22 @@ export function HealthProfileManager({
             <label className="text-xs font-semibold text-slate-700">
               Preferred State
             </label>
-            <Input
+            <SelectDropdown
+              ariaLabel="Preferred state"
               value={profile.preferredState ?? ""}
-              onChange={(e) =>
+              onChange={(v) =>
                 setProfile((p) => ({
                   ...p,
-                  preferredState: e.target.value || null,
+                  preferredState: v || null,
                 }))
               }
-              placeholder="e.g. Lagos, FCT Abuja, Rivers"
+              options={[
+                { value: "", label: "Select state (optional)" },
+                ...NIGERIAN_STATES.map((state) => ({
+                  value: state,
+                  label: state,
+                })),
+              ]}
             />
           </div>
 
