@@ -115,12 +115,12 @@ export function ClarityPrivacySection() {
               Clarity When It Matters
             </p>
             <h2 className="font-editorial text-balance text-3xl font-normal text-white sm:text-4xl sm:leading-[1.12]">
-              Understand every lab report and visit note in plain language
+              Understand every lab result and visit note — without guesswork
             </h2>
             <p className="max-w-lg text-pretty text-sm leading-relaxed text-emerald-50/85 sm:text-base">
-              Medical paperwork should never feel confusing. Eleehia explains
-              everyday lab numbers, prescriptions, and symptoms clearly so you
-              walk into every appointment prepared.
+              Upload or scan any medical report to get clear, plain-English
+              context grounded in your profile, thoughtful questions for your
+              clinician, and instant alerts when symptoms need urgent care.
             </p>
           </div>
 
@@ -225,12 +225,12 @@ export function ClarityPrivacySection() {
               Private By Default
             </div>
             <h3 className="font-editorial text-balance text-2xl font-normal text-slate-950 sm:text-3xl">
-              Your records stay yours — wherever you receive care
+              Your records stay yours — at every clinic you visit
             </h3>
             <p className="text-pretty text-sm leading-relaxed text-slate-600">
-              Whether you visit a specialist hospital in Lagos, a clinic in
-              Abuja, or a neighbourhood pharmacy, nobody sees your medical
-              history unless you say yes.
+              No doctor, hospital, lab, or pharmacy can open your chart unless
+              you grant scoped access. Turn permissions off in one tap and track
+              every view in your immutable access log.
             </p>
           </div>
 

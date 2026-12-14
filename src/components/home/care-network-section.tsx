@@ -32,12 +32,12 @@ export function CareNetworkSection() {
               Built For Every Part of Care
             </p>
             <h2 className="font-editorial text-balance text-3xl font-normal text-slate-950 sm:text-4xl sm:leading-[1.12]">
-              One home for patients and the care teams who serve them
+              One calm home for patients and the care teams who serve them
             </h2>
           </div>
           <p className="max-w-sm text-pretty text-sm leading-relaxed text-slate-600">
-            Every person and clinic gets a calm, dedicated space — connected
-            only when you choose to share.
+            Every patient, clinician, hospital, lab, and pharmacy works in a
+            dedicated workspace — connected strictly through patient consent.
           </p>
         </ScrollReveal>
 
@@ -64,8 +64,8 @@ export function CareNetworkSection() {
                       Patients &amp; Families
                     </h3>
                     <p className="text-pretty text-sm leading-relaxed text-emerald-100/85">
-                      Keep your lab reports, prescriptions, and family care
-                      records neatly in your hands.
+                      Keep your medical records, offline emergency card, daily
+                      medications, and family care neatly in your hands.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5 pt-1">
@@ -99,16 +99,16 @@ export function CareNetworkSection() {
             </Link>
           </ScrollReveal>
 
-          {/* 02 · Doctors (Elevated White Card with Photo Strip) */}
+          {/* 02 · Clinicians & Allied Health (Elevated White Card with Photo Strip) */}
           <ScrollReveal delay={0.06} className="lg:col-span-5">
             <Link
-              href="/professional"
+              href="/doctor/onboarding"
               className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-[transform,box-shadow,border-color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1 hover:border-emerald-300/80 hover:shadow-md"
             >
               <div className="relative h-36 w-full overflow-hidden bg-slate-100">
                 <Image
                   src="https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=900&q=80"
-                  alt="Doctor reviewing patient visit notes"
+                  alt="Clinician reviewing patient visit notes"
                   fill
                   className="object-cover object-top transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.04]"
                   sizes="(max-width: 1024px) 100vw, 40vw"
@@ -124,24 +124,25 @@ export function CareNetworkSection() {
                     <Stethoscope className="h-4 w-4 text-[#2E6B4E]" aria-hidden="true" />
                   </div>
                   <h3 className="text-lg font-semibold text-slate-950 group-hover:text-[#2E6B4E] transition-colors">
-                    Doctors
+                    Clinicians &amp; Specialists
                   </h3>
                   <p className="text-pretty text-sm leading-relaxed text-slate-600">
-                    Review invited patient history, write clear visit notes, and
-                    send prescriptions in seconds.
+                    Built for verified doctors, nurses, midwives, dentists, and
+                    allied practitioners — with role-scoped charting and
+                    allergy-checked e-prescriptions.
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-0.5">
                     <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                      Clear visit notes
+                      Structured SOAP notes
                     </span>
                     <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700">
-                      Quick prescriptions
+                      Audited e-prescriptions
                     </span>
                   </div>
                 </div>
 
                 <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2E6B4E]">
-                  Open Doctor Desk
+                  Open Clinician Portal
                   <ArrowUpRight
                     className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     aria-hidden="true"
