@@ -3,24 +3,22 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, Lock, Mail, ShieldAlert } from "lucide-react";
+import { Loader2, ShieldAlert } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { resolvePostAuthDestination } from "@/lib/security/auth-routing";
 import type { AppRole } from "@/types/domain";
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+  AUTH_INPUT_CLASS,
+  GoogleAuthButton,
+  PasswordInput,
+} from "@/components/auth/auth-form-controls";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 
 function LoginFormInner() {
   const searchParams = useSearchParams();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [rememberMe, setRememberMe] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
@@ -91,128 +89,151 @@ function LoginFormInner() {
   }
 
   return (
-    <Card className="border-slate-200/90 shadow-xs">
-      <CardHeader className="space-y-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-          Patient Portal
+    <div className="space-y-6">
+      <div className="space-y-1.5 text-center">
+        <h1 className="font-editorial text-3xl font-normal tracking-tight text-slate-950 sm:text-[34px]">
+          Welcome Back
+        </h1>
+        <p className="text-xs text-slate-500 sm:text-sm">
+          Enter your email and password to access your Eleehia account
         </p>
-        <CardTitle className="font-editorial text-2xl font-normal text-slate-950">
-          Sign in to Eleehia
-        </CardTitle>
-        <CardDescription className="text-pretty text-sm text-slate-600">
-          Access your personal health records, lab results, prescriptions, and
-          family care safely.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {statusNotice && (
+      </div>
+
+      {statusNotice && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{statusNotice}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="login-email"
+            className="block text-xs font-semibold text-slate-700"
+          >
+            Email
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Enter your email"
+            className={AUTH_INPUT_CLASS}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="login-password"
+            className="block text-xs font-semibold text-slate-700"
+          >
+            Password
+          </label>
+          <PasswordInput
+            id="login-password"
+            value={password}
+            onChange={setPassword}
+            placeholder="Enter your password"
+            autoComplete="current-password"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex items-center gap-2">
+            <ToggleSwitch
+              id="login-remember"
+              size="sm"
+              checked={rememberMe}
+              onChange={setRememberMe}
+              ariaLabel="Remember me on this device"
+            />
+            <label
+              htmlFor="login-remember"
+              className="cursor-pointer text-xs text-slate-600 select-none"
+            >
+              Remember me
+            </label>
+          </div>
+          <Link
+            href="/forgot-password"
+            className="text-xs font-medium text-slate-700 transition-colors hover:text-[#2E6B4E] hover:underline"
+          >
+            Forgot Password?
+          </Link>
+        </div>
+
+        {error && (
           <div
-            role="status"
-            className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
           >
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{statusNotice}</span>
+            <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="email" className="text-xs font-semibold text-slate-700">
-              Email address
-            </label>
-            <div className="relative">
-              <Mail
-                className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500"
-                aria-hidden="true"
-              />
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="h-10 pl-9"
-              />
-            </div>
-          </div>
+        <div className="space-y-2.5 pt-1">
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#112A1F] px-4 text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#1D4E38] active:scale-[0.985] cursor-pointer disabled:opacity-60"
+          >
+            {loading && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            )}
+            <span>{loading ? "Signing in..." : "Sign In"}</span>
+          </button>
 
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="password" className="text-xs font-semibold text-slate-700">
-                Password
-              </label>
-              <Link
-                href="/forgot-password"
-                className="text-xs font-medium text-[#2E6B4E] hover:text-[#1D4E38] hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative">
-              <Lock
-                className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-500"
-                aria-hidden="true"
-              />
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="h-10 pl-9"
-              />
-            </div>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700"
-            >
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <Button type="submit" className="h-10 w-full" disabled={loading}>
-            {loading ? "Signing in..." : "Sign in"}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </form>
-
-        <div className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-center text-xs text-slate-600">
-          <p>
-            New to Eleehia?{" "}
-            <Link
-              href="/signup"
-              className="font-semibold text-[#1D4E38] hover:underline"
-            >
-              Create a personal account
-            </Link>
-          </p>
-          <p className="text-[11px] text-slate-500">
-            Healthcare provider?{" "}
-            <Link
-              href="/doctor/onboarding"
-              className="font-medium text-slate-800 underline underline-offset-2 hover:text-[#1D4E38]"
-            >
-              Doctor portal
-            </Link>{" "}
-            ·{" "}
-            <Link
-              href="/hospital/onboarding"
-              className="font-medium text-slate-800 underline underline-offset-2 hover:text-[#1D4E38]"
-            >
-              Hospital portal
-            </Link>
-          </p>
+          <GoogleAuthButton
+            nextPath={searchParams.get("next") || "/patient"}
+            label="Sign In with Google"
+            onError={setError}
+          />
         </div>
-      </CardContent>
-    </Card>
+      </form>
+
+      <div className="space-y-2.5 border-t border-slate-100 pt-5 text-center text-xs text-slate-500">
+        <p>
+          Don&apos;t have an account?{" "}
+          <Link
+            href="/signup"
+            className="font-semibold text-[#1D4E38] hover:underline"
+          >
+            Sign Up
+          </Link>
+        </p>
+        <p className="text-[11px] text-slate-500">
+          Provider or staff?{" "}
+          <Link
+            href="/doctor/onboarding"
+            className="font-medium text-slate-700 hover:text-[#2E6B4E] hover:underline"
+          >
+            Clinicians
+          </Link>{" "}
+          ·{" "}
+          <Link
+            href="/hospital/onboarding"
+            className="font-medium text-slate-700 hover:text-[#2E6B4E] hover:underline"
+          >
+            Facilities
+          </Link>{" "}
+          ·{" "}
+          <Link
+            href="/invite/accept"
+            className="font-medium text-slate-700 hover:text-[#2E6B4E] hover:underline"
+          >
+            Accept Invite
+          </Link>
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -220,9 +241,9 @@ export default function LoginPage() {
   return (
     <React.Suspense
       fallback={
-        <Card className="border-slate-200/90 p-6 text-center text-xs text-slate-500">
-          Loading sign-in...
-        </Card>
+        <div className="py-12 text-center text-xs text-slate-500">
+          Loading sign-in form...
+        </div>
       }
     >
       <LoginFormInner />

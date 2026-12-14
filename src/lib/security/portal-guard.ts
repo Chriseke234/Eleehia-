@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCurrentActor } from "@/modules/identity/service";
 import {
   evaluatePortalAccess,
@@ -34,6 +35,65 @@ export function privateJsonResponse(
   });
 }
 
+const PROVIDER_WORKSPACES = new Set<WorkspaceId>([
+  "professional",
+  "hospital",
+  "laboratory",
+  "pharmacy",
+]);
+
+/**
+ * Enforces that doctors, allied clinicians, hospitals, labs, and pharmacies
+ * have passed Eleehia credential verification (`verification_status === 'verified'`)
+ * regardless of whether they authenticated via email/password or Google OAuth.
+ */
+async function checkProviderVerificationGate(
+  actor: AuthenticatedActor,
+  workspace: WorkspaceId
+): Promise<
+  | { verified: true }
+  | { verified: false; status: string }
+> {
+  if (!PROVIDER_WORKSPACES.has(workspace)) {
+    return { verified: true };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) {
+    // Allow local/unit-test environments without a live Supabase connection
+    return { verified: true };
+  }
+
+  if (workspace === "professional") {
+    const { data: prof } = await supabase
+      .from("healthcare_professionals")
+      .select("verification_status")
+      .eq("user_id", actor.userId)
+      .maybeSingle();
+
+    const status = String(prof?.verification_status ?? "incomplete");
+    return status === "verified"
+      ? { verified: true }
+      : { verified: false, status };
+  }
+
+  const orgId = actor.organisations[0]?.organisationId ?? null;
+  if (!orgId) {
+    return { verified: false, status: "incomplete" };
+  }
+
+  const { data: org } = await supabase
+    .from("organisations")
+    .select("verification_status")
+    .eq("id", orgId)
+    .maybeSingle();
+
+  const status = String(org?.verification_status ?? "pending");
+  return status === "verified"
+    ? { verified: true }
+    : { verified: false, status };
+}
+
 /**
  * Server-side portal guard for Next.js App Router layouts and server components.
  * Logs unauthorized portal/admin access attempts as structured security events.
@@ -58,6 +118,16 @@ export async function requirePortalAccess(
       });
     }
     redirect(verdict.redirectTo);
+  }
+
+  const verification = await checkProviderVerificationGate(
+    verdict.actor,
+    workspace
+  );
+  if (!verification.verified) {
+    redirect(
+      `/verification-pending?workspace=${encodeURIComponent(workspace)}&status=${encodeURIComponent(verification.status)}`
+    );
   }
 
   return verdict.actor;
@@ -103,6 +173,25 @@ export async function requireApiPortalAccess(
       response: privateJsonResponse(
         { error: message, reason: verdict.reason },
         { status }
+      ),
+    };
+  }
+
+  const verification = await checkProviderVerificationGate(
+    verdict.actor,
+    workspace
+  );
+  if (!verification.verified) {
+    return {
+      ok: false,
+      response: privateJsonResponse(
+        {
+          error:
+            "Credential verification is required before accessing this workspace.",
+          reason: "verification_required",
+          verificationStatus: verification.status,
+        },
+        { status: 403 }
       ),
     };
   }

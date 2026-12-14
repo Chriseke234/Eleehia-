@@ -1,24 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Lock, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { Loader2, Lock, ShieldAlert } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+  AUTH_INPUT_CLASS,
+  PasswordInput,
+} from "@/components/auth/auth-form-controls";
 
-/**
- * Restricted Eleehia Administration Sign-In (Revision 1.1 Section 2.4 & 3.4).
- * - Public registration is strictly unavailable.
- * - Administrative access is provisioned exclusively by a super administrator
- *   or an authorised delegated administrator invitation.
- */
 export default function AdminLoginPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -52,69 +42,83 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <Card>
-      <CardHeader className="space-y-1.5">
-        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-700">
+    <div className="space-y-6">
+      <div className="space-y-1.5 text-center">
+        <p className="inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
           Restricted Access
         </p>
-        <CardTitle className="font-editorial text-2xl font-normal text-slate-950">
+        <h1 className="font-editorial text-3xl font-normal tracking-tight text-slate-950">
           Eleehia Administration
-        </CardTitle>
-        <CardDescription>
-          Authorised Eleehia personnel only. Public registration is disabled;
-          administrator accounts require super-administrator provisioning.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleAdminSignIn} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="admin-email"
-              className="text-xs font-semibold text-slate-700"
-            >
-              Work email
-            </label>
-            <Input
-              id="admin-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@eleehia.com"
-            />
-          </div>
+        </h1>
+        <p className="text-xs text-slate-500">
+          Authorised personnel only. Public registration is disabled.
+        </p>
+      </div>
 
-          <div className="space-y-1.5">
+      <form onSubmit={handleAdminSignIn} className="space-y-4">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="admin-email"
+            className="block text-xs font-semibold text-slate-700"
+          >
+            Work Email
+          </label>
+          <input
+            id="admin-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="name@eleehia.com"
+            className={AUTH_INPUT_CLASS}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
             <label
               htmlFor="admin-password"
-              className="text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-slate-700"
             >
               Password
             </label>
-            <Input
-              id="admin-password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-            />
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-slate-600 hover:text-[#2E6B4E] hover:underline"
+            >
+              Forgot Password?
+            </Link>
           </div>
+          <PasswordInput
+            id="admin-password"
+            value={password}
+            onChange={setPassword}
+            placeholder="Enter your password"
+          />
+        </div>
 
-          {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
+        {error && (
+          <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#112A1F] px-4 text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#1D4E38] active:scale-[0.985] cursor-pointer disabled:opacity-60"
+        >
+          {loading && (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           )}
-
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Verifying credentials..." : "Sign in to Administration"}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+          <span>
+            {loading ? "Verifying credentials..." : "Sign In to Administration"}
+          </span>
+        </button>
+      </form>
+    </div>
   );
 }

@@ -3,23 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+  AUTH_INPUT_CLASS,
+  GoogleAuthButton,
+  PasswordInput,
+} from "@/components/auth/auth-form-controls";
 
 /**
- * Patient registration flow (Revision 1.1 Section 3.2 & 3.4).
- * Strictly creates a patient account only — doctors and hospitals must
- * register through their dedicated verification onboarding portals, and
- * administrators are provisioned internally only.
+ * Patient registration flow.
+ * Strictly creates a patient account only — practitioners and facilities
+ * register through their dedicated verification onboarding portals.
  */
 export default function SignupPage() {
   const router = useRouter();
@@ -67,125 +62,142 @@ export default function SignupPage() {
 
     setLoading(false);
     setStatusMessage(
-      "Your personal health account is ready. Please check your email inbox to confirm your address — the link will sign you in automatically."
+      "Your personal health account is ready. Check your email inbox to confirm your address — the link will sign you in automatically."
     );
   }
 
   return (
-    <Card>
-      <CardHeader className="space-y-1.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#2E6B4E]">
-          Personal Health Account
+    <div className="space-y-6">
+      <div className="space-y-1.5 text-center">
+        <h1 className="font-editorial text-3xl font-normal tracking-tight text-slate-950 sm:text-[34px]">
+          Create Your Account
+        </h1>
+        <p className="text-xs text-slate-500 sm:text-sm">
+          Keep your records, lab reports, and family care private and in one
+          place
         </p>
-        <CardTitle className="font-editorial text-2xl font-normal text-slate-950">
-          Create your personal health account
-        </CardTitle>
-        <CardDescription>
-          Keep your records, lab reports, prescriptions, and family care private
-          and under your control.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSignup} className="space-y-4">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="fullName"
-              className="text-xs font-semibold text-slate-700"
-            >
-              Full name
-            </label>
-            <Input
-              id="fullName"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="e.g. Amara Okafor"
-            />
-          </div>
+      </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="signup-email"
-              className="text-xs font-semibold text-slate-700"
-            >
-              Email address
-            </label>
-            <Input
-              id="signup-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="signup-password"
-              className="text-xs font-semibold text-slate-700"
-            >
-              Password
-            </label>
-            <Input
-              id="signup-password"
-              type="password"
-              minLength={8}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
-            />
-          </div>
-
-          {error && (
-            <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {statusMessage && (
-            <div className="flex items-start gap-2 rounded-lg border border-[#C6DFD2] bg-[#EAF3EE] p-3 text-xs text-[#1D4E38]">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{statusMessage}</span>
-            </div>
-          )}
-
-          <Button type="submit" className="w-full" disabled={loading}>
-            {loading ? "Creating account..." : "Create personal account"}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </form>
-
-        <div className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-center text-xs text-slate-600">
-          <p>
-            Already have an account?{" "}
-            <Link
-              href="/login"
-              className="font-semibold text-[#1D4E38] hover:underline"
-            >
-              Sign in
-            </Link>
-          </p>
-          <p className="text-[11px] text-slate-500">
-            Are you a healthcare provider?{" "}
-            <Link
-              href="/doctor/onboarding"
-              className="font-medium text-slate-800 underline underline-offset-2"
-            >
-              Doctor portal
-            </Link>{" "}
-            ·{" "}
-            <Link
-              href="/hospital/onboarding"
-              className="font-medium text-slate-800 underline underline-offset-2"
-            >
-              Hospital portal
-            </Link>
-          </p>
+      <form onSubmit={handleSignup} className="space-y-4">
+        <div className="space-y-1.5">
+          <label
+            htmlFor="signup-name"
+            className="block text-xs font-semibold text-slate-700"
+          >
+            Full Name
+          </label>
+          <input
+            id="signup-name"
+            type="text"
+            required
+            autoComplete="name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            placeholder="e.g. Amara Okafor"
+            className={AUTH_INPUT_CLASS}
+          />
         </div>
-      </CardContent>
-    </Card>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="signup-email"
+            className="block text-xs font-semibold text-slate-700"
+          >
+            Email
+          </label>
+          <input
+            id="signup-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Enter your email"
+            className={AUTH_INPUT_CLASS}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="signup-password"
+            className="block text-xs font-semibold text-slate-700"
+          >
+            Password
+          </label>
+          <PasswordInput
+            id="signup-password"
+            value={password}
+            onChange={setPassword}
+            minLength={8}
+            placeholder="Minimum 8 characters"
+            autoComplete="new-password"
+          />
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+          >
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {statusMessage && (
+          <div className="flex items-start gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE] p-3 text-xs text-[#1D4E38]">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{statusMessage}</span>
+          </div>
+        )}
+
+        <div className="space-y-2.5 pt-1">
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#112A1F] px-4 text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#1D4E38] active:scale-[0.985] cursor-pointer disabled:opacity-60"
+          >
+            {loading && (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            )}
+            <span>{loading ? "Creating account..." : "Create Account"}</span>
+          </button>
+
+          <GoogleAuthButton
+            nextPath="/patient"
+            label="Sign Up with Google"
+            onError={setError}
+          />
+        </div>
+      </form>
+
+      <div className="space-y-2.5 border-t border-slate-100 pt-5 text-center text-xs text-slate-500">
+        <p>
+          Already have an account?{" "}
+          <Link
+            href="/login"
+            className="font-semibold text-[#1D4E38] hover:underline"
+          >
+            Sign In
+          </Link>
+        </p>
+        <p className="text-[11px] text-slate-500">
+          Healthcare provider?{" "}
+          <Link
+            href="/doctor/onboarding"
+            className="font-medium text-slate-700 hover:text-[#2E6B4E] hover:underline"
+          >
+            Practitioner Portal
+          </Link>{" "}
+          ·{" "}
+          <Link
+            href="/hospital/onboarding"
+            className="font-medium text-slate-700 hover:text-[#2E6B4E] hover:underline"
+          >
+            Facility Portal
+          </Link>
+        </p>
+      </div>
+    </div>
   );
 }
