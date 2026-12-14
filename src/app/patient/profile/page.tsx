@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { getCurrentActor } from "@/modules/identity/service";
 import { getProgressivePatientProfile } from "@/modules/health-records/patient-profile";
+import { getPatientSnapshot } from "@/modules/health-records/service";
+import { EmergencyHealthCard } from "@/components/patient/emergency-health-card";
 import { HealthProfileManager } from "@/components/patient/health-profile-manager";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +11,10 @@ export default async function PatientProfilePage() {
   const actor = await getCurrentActor();
   if (!actor) redirect("/login?next=/patient/profile");
 
-  const profile = await getProgressivePatientProfile(actor);
+  const [profile, snapshot] = await Promise.all([
+    getProgressivePatientProfile(actor),
+    getPatientSnapshot(actor),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -21,11 +26,24 @@ export default async function PatientProfilePage() {
           My Health Profile
         </h1>
         <p className="mt-1 text-pretty text-sm text-slate-600">
-          Review or update the optional health context Eleehia uses to
-          personalise explanations, safety checks, and verified hospital
-          recommendations.
+          Review your offline-ready Emergency Health Card and update the
+          optional health context Eleehia uses to personalise guidance.
         </p>
       </div>
+
+      <EmergencyHealthCard
+        initialData={{
+          fullName: snapshot.patientProfile.fullName,
+          eleehiaHealthId: snapshot.patientProfile.eleehiaHealthId,
+          bloodGroup:
+            profile.bloodGroup || snapshot.patientProfile.bloodGroup || "Not set",
+          genotype: profile.genotype || snapshot.patientProfile.genotype || "Not set",
+          allergies: profile.allergies,
+          existingConditions: profile.chronicConditions,
+          currentMedications: profile.currentMedications,
+          emergencyContact: snapshot.patientProfile.emergencyContact,
+        }}
+      />
 
       <HealthProfileManager initialProfile={profile} />
     </div>

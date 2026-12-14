@@ -376,6 +376,44 @@ export function VerificationDesk({ initialQueue }: VerificationDeskProps) {
                 </div>
               </dl>
 
+              {/* Submitted Verification Documents */}
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-700">
+                  Submitted Credential Documents (
+                  {selectedItem.submittedDocuments?.length ?? 0})
+                </p>
+                {selectedItem.submittedDocuments &&
+                selectedItem.submittedDocuments.length > 0 ? (
+                  <ul className="space-y-1.5">
+                    {selectedItem.submittedDocuments.map((doc) => (
+                      <li
+                        key={doc.name}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                      >
+                        <span className="truncate font-medium text-slate-800">
+                          {doc.name}
+                        </span>
+                        {doc.url && (
+                          <a
+                            href={doc.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="shrink-0 font-semibold text-[#2E6B4E] hover:underline"
+                          >
+                            View
+                          </a>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-slate-200 bg-[#FAFBF9] px-3 py-2.5 text-xs text-slate-500">
+                    No credential files attached yet. Verify licence number
+                    directly against the {selectedItem.regulatoryBody} register.
+                  </p>
+                )}
+              </div>
+
               <div className="space-y-1.5">
                 <label
                   htmlFor="admin-review-notes"

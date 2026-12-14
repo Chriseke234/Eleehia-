@@ -52,6 +52,7 @@ export interface VerificationQueueItem {
   submittedAt: string;
   reviewNotes?: string;
   submittedDocumentsCount?: number;
+  submittedDocuments?: Array<{ name: string; url?: string }>;
 }
 
 export interface AISafetyEventItem {
@@ -268,7 +269,15 @@ export async function getAdminSnapshot() {
       const targetType = v.target_type as VerificationQueueItem["targetType"];
       const targetId = String(v.target_id);
       const docs = Array.isArray(v.submitted_documents)
-        ? v.submitted_documents
+        ? (v.submitted_documents as Array<Record<string, unknown>>).map(
+            (doc, idx) => ({
+              name:
+                (typeof doc?.name === "string" && doc.name) ||
+                (typeof doc?.fileName === "string" && doc.fileName) ||
+                `Credential Document ${idx + 1}`,
+              url: typeof doc?.url === "string" ? doc.url : undefined,
+            })
+          )
         : [];
 
       if (targetType === "professional") {
@@ -302,6 +311,7 @@ export async function getAdminSnapshot() {
           submittedAt: v.created_at as string,
           reviewNotes: (v.review_notes as string | null) ?? undefined,
           submittedDocumentsCount: docs.length,
+          submittedDocuments: docs,
         };
       }
 
@@ -322,6 +332,7 @@ export async function getAdminSnapshot() {
         submittedAt: v.created_at as string,
         reviewNotes: (v.review_notes as string | null) ?? undefined,
         submittedDocumentsCount: docs.length,
+        submittedDocuments: docs,
       };
     });
 

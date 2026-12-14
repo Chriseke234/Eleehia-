@@ -4,15 +4,19 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  AlertCircle,
   Building2,
   Calendar,
   CheckCircle2,
   Clock,
+  Loader2,
   MapPin,
   Network,
   Phone,
   Search,
   Stethoscope,
+  Video,
+  X,
 } from "lucide-react";
 import type { DiscoveryDoctor, DiscoveryHospital } from "@/types/domain";
 import {
@@ -42,6 +46,70 @@ export function DiscoveryExplorer({
   const [categoryFilter, setCategoryFilter] = React.useState<
     "all" | PractitionerCategoryId
   >("all");
+
+  // Direct Booking Drawer state
+  const [bookingDoctor, setBookingDoctor] =
+    React.useState<DiscoveryDoctor | null>(null);
+  const [visitType, setVisitType] = React.useState<"in_person" | "telehealth">(
+    "in_person"
+  );
+  const [visitDate, setVisitDate] = React.useState(() => {
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    return tomorrow.toISOString().slice(0, 10);
+  });
+  const [visitTime, setVisitTime] = React.useState("10:00");
+  const [visitReason, setVisitReason] = React.useState("");
+  const [bookingLoading, setBookingLoading] = React.useState(false);
+  const [bookingError, setBookingError] = React.useState<string | null>(null);
+  const [needsSignIn, setNeedsSignIn] = React.useState(false);
+  const [bookingConfirmed, setBookingConfirmed] = React.useState(false);
+
+  function openBookingDrawer(doc: DiscoveryDoctor) {
+    setBookingDoctor(doc);
+    setBookingError(null);
+    setNeedsSignIn(false);
+    setBookingConfirmed(false);
+    setVisitReason("");
+  }
+
+  async function handleConfirmBooking(e: React.FormEvent) {
+    e.preventDefault();
+    if (!bookingDoctor) return;
+    setBookingLoading(true);
+    setBookingError(null);
+    setNeedsSignIn(false);
+
+    try {
+      const scheduledStart = new Date(`${visitDate}T${visitTime}:00`).toISOString();
+      const res = await fetch("/api/patient/appointments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          doctorId: bookingDoctor.id,
+          doctorName: bookingDoctor.fullName,
+          specialty: bookingDoctor.specialty,
+          hospitalName: bookingDoctor.hospitalName,
+          appointmentType: visitType,
+          scheduledStart,
+          reason: visitReason.trim() || "General consultation",
+        }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setNeedsSignIn(true);
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        setBookingError(data.error || "Unable to complete booking.");
+        return;
+      }
+      setBookingConfirmed(true);
+    } catch {
+      setBookingError("Network error while creating your appointment.");
+    } finally {
+      setBookingLoading(false);
+    }
+  }
 
   const allowedSpecialtiesForCategory = React.useMemo(() => {
     if (categoryFilter === "all") return null;
@@ -207,12 +275,14 @@ export function DiscoveryExplorer({
                       {formatNgn(doc.consultationFeeNgn)}
                     </p>
                   </div>
-                  <Link href="/patient/appointments">
-                    <Button size="sm">
-                      <Calendar className="h-3.5 w-3.5" />
-                      Book Visit
-                    </Button>
-                  </Link>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => openBookingDrawer(doc)}
+                  >
+                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                    Book Visit
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -280,6 +350,199 @@ export function DiscoveryExplorer({
           ))}
         </div>
       </section>
+
+      {/* Direct Appointment Booking Drawer */}
+      {bookingDoctor && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/35 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Book visit with ${bookingDoctor.fullName}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setBookingDoctor(null);
+          }}
+        >
+          <div className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2E6B4E]">
+                  Book Consultation
+                </p>
+                <h2 className="mt-1 font-editorial text-2xl font-normal text-slate-950">
+                  {bookingDoctor.fullName}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {bookingDoctor.specialty} · {bookingDoctor.hospitalName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBookingDoctor(null)}
+                aria-label="Close booking drawer"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 py-5">
+              {bookingConfirmed ? (
+                <div className="space-y-4 rounded-2xl border border-[#C6DFD2] bg-[#EAF3EE]/55 p-5 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#2E6B4E] text-white">
+                    <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-950">
+                      Appointment Confirmed
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      Your {visitType === "telehealth" ? "video" : "in-person"}{" "}
+                      visit with {bookingDoctor.fullName} on {visitDate} at{" "}
+                      {visitTime} has been saved.
+                    </p>
+                  </div>
+                  <Link href="/patient/appointments" className="block">
+                    <Button className="w-full" size="sm">
+                      View in My Appointments
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                <form onSubmit={handleConfirmBooking} className="space-y-4">
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-[#FAFBF9] px-4 py-3 text-xs">
+                    <span className="text-slate-600">Consultation fee</span>
+                    <span className="text-sm font-bold text-slate-950">
+                      {formatNgn(bookingDoctor.consultationFeeNgn)}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold text-slate-700">
+                      Visit Type
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setVisitType("in_person")}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition cursor-pointer ${
+                          visitType === "in_person"
+                            ? "border-[#2E6B4E] bg-[#EAF3EE] text-[#1D4E38]"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        In-Person
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVisitType("telehealth")}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-semibold transition cursor-pointer ${
+                          visitType === "telehealth"
+                            ? "border-[#2E6B4E] bg-[#EAF3EE] text-[#1D4E38]"
+                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                        Video Visit
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="discover-visit-date"
+                        className="text-xs font-semibold text-slate-700"
+                      >
+                        Date
+                      </label>
+                      <Input
+                        id="discover-visit-date"
+                        type="date"
+                        required
+                        value={visitDate}
+                        onChange={(e) => setVisitDate(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs font-semibold text-slate-700">
+                        Time Slot
+                      </label>
+                      <SelectDropdown
+                        value={visitTime}
+                        onChange={setVisitTime}
+                        ariaLabel="Select time slot"
+                        options={[
+                          { value: "09:00", label: "09:00 AM" },
+                          { value: "10:00", label: "10:00 AM" },
+                          { value: "11:30", label: "11:30 AM" },
+                          { value: "14:00", label: "02:00 PM" },
+                          { value: "16:00", label: "04:00 PM" },
+                        ]}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="discover-visit-reason"
+                      className="text-xs font-semibold text-slate-700"
+                    >
+                      Reason for Visit
+                    </label>
+                    <textarea
+                      id="discover-visit-reason"
+                      required
+                      minLength={5}
+                      rows={3}
+                      value={visitReason}
+                      onChange={(e) => setVisitReason(e.target.value)}
+                      placeholder="Briefly describe your symptoms, follow-up need, or health goal..."
+                      className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#2E6B4E] focus:outline-none focus:ring-2 focus:ring-[#2E6B4E]/15"
+                    />
+                  </div>
+
+                  {needsSignIn && (
+                    <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950">
+                      <p className="font-semibold">
+                        Sign in to complete your booking
+                      </p>
+                      <p>
+                        Your appointment will be linked securely to your patient
+                        account.
+                      </p>
+                      <Link
+                        href="/login?next=/discover"
+                        className="inline-flex h-8 items-center rounded-lg bg-[#2E6B4E] px-3 text-xs font-semibold text-white hover:bg-[#24553E]"
+                      >
+                        Sign in as Patient
+                      </Link>
+                    </div>
+                  )}
+
+                  {bookingError && (
+                    <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{bookingError}</span>
+                    </div>
+                  )}
+
+                  <Button
+                    type="submit"
+                    className="w-full"
+                    disabled={bookingLoading}
+                  >
+                    {bookingLoading && (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    )}
+                    {bookingLoading ? "Confirming..." : "Confirm Appointment"}
+                  </Button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

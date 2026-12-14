@@ -2,7 +2,9 @@ import {
   createAppointmentSchema,
   getPatientSnapshot,
 } from "@/modules/health-records/service";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { recordAuditEvent } from "@/lib/security/audit";
+import { isValidUuid } from "@/lib/utilities/format";
 import {
   privateJsonResponse,
   requireApiPortalAccess,
@@ -64,9 +66,34 @@ export async function POST(request: Request) {
 
     const startDate = new Date(parsed.data.scheduledStart);
     const endDate = new Date(startDate.getTime() + 30 * 60 * 1000);
+    let persistedId = `apt-${Date.now()}`;
+
+    // Persist appointment directly into Supabase `public.appointments`
+    const supabase = await createSupabaseServerClient();
+    if (supabase && isValidUuid(snapshot.patientProfile.id)) {
+      const { data: inserted } = await supabase
+        .from("appointments")
+        .insert({
+          patient_id: snapshot.patientProfile.id,
+          professional_id: isValidUuid(parsed.data.doctorId)
+            ? parsed.data.doctorId
+            : null,
+          appointment_type: parsed.data.appointmentType,
+          scheduled_start: startDate.toISOString(),
+          scheduled_end: endDate.toISOString(),
+          status: "scheduled",
+          reason: `${parsed.data.reason} (${parsed.data.doctorName} · ${parsed.data.hospitalName})`,
+        })
+        .select("id")
+        .maybeSingle();
+
+      if (inserted?.id) {
+        persistedId = String(inserted.id);
+      }
+    }
 
     const created = {
-      id: `apt-${Date.now()}`,
+      id: persistedId,
       doctorName: parsed.data.doctorName,
       specialty: parsed.data.specialty,
       hospitalName: parsed.data.hospitalName,
@@ -87,6 +114,7 @@ export async function POST(request: Request) {
       patientId: snapshot.patientProfile.id,
       action: "appointment.create",
       resourceType: "appointments",
+      resourceId: isValidUuid(persistedId) ? persistedId : undefined,
       accessContext: "patient_self",
       metadata: {
         doctorName: parsed.data.doctorName,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCadreConfig } from "@/modules/professionals/cadres";
+import { isValidUuid } from "@/lib/utilities/format";
 import type { AuthenticatedActor } from "@/types/domain";
 import { canAccessWorkspace } from "@/lib/security/rbac";
 import { recordAuditEvent } from "@/lib/security/audit";
@@ -201,8 +202,44 @@ export async function issueAuditedPrescription(params: {
     }
   }
 
+  const createdAt = new Date().toISOString();
+  let persistedId = `rx-${Date.now()}`;
+
+  // Sync issued e-prescription into both `prescriptions` (for pharmacies) & `medications` (for patient portal)
+  if (supabase && isValidUuid(input.patientId)) {
+    const { data: insertedRx } = await supabase
+      .from("prescriptions")
+      .insert({
+        patient_id: input.patientId,
+        prescriber_user_id: actor.userId,
+        medication_name: input.medicationName,
+        dosage: input.dosage,
+        frequency: input.frequency,
+        duration_days: input.durationDays,
+        instructions: input.instructions,
+        status: "active",
+      })
+      .select("id")
+      .maybeSingle();
+
+    if (insertedRx?.id) {
+      persistedId = String(insertedRx.id);
+    }
+
+    await supabase.from("medications").insert({
+      patient_id: input.patientId,
+      name: input.medicationName,
+      dosage: input.dosage,
+      frequency: input.frequency,
+      route: "Oral",
+      instructions: input.instructions,
+      provenance: "clinician_authored",
+      is_active: true,
+    });
+  }
+
   const prescription: IssuedPrescription = {
-    id: `rx-${Date.now()}`,
+    id: persistedId,
     patientId: input.patientId,
     patientName: input.patientName,
     medicationName: input.medicationName,
@@ -212,7 +249,7 @@ export async function issueAuditedPrescription(params: {
     instructions: input.instructions,
     authorName: actor.fullName,
     status: "active",
-    issuedAt: new Date().toISOString(),
+    issuedAt: createdAt,
   };
 
   await recordAuditEvent({
