@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
 
 interface DoctorPracticeAndAffiliationsProps {
   initialAffiliations: AffiliationRecord[];
@@ -52,6 +53,8 @@ export function DoctorPracticeAndAffiliations({
   const [practiceName, setPracticeName] = React.useState("");
   const [city, setCity] = React.useState("");
   const [fee, setFee] = React.useState("15000");
+  const [acceptsTelehealth, setAcceptsTelehealth] = React.useState(true);
+  const [acceptsInPerson, setAcceptsInPerson] = React.useState(true);
   const [savingPractice, setSavingPractice] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<string | null>(null);
@@ -73,8 +76,8 @@ export function DoctorPracticeAndAffiliations({
           practiceType: "independent",
           city,
           consultationFeeNgn: Number(fee) || 0,
-          acceptsTelehealth: true,
-          acceptsInPerson: true,
+          acceptsTelehealth,
+          acceptsInPerson,
         }),
       });
       const data = await res.json();
@@ -201,6 +204,39 @@ export function DoctorPracticeAndAffiliations({
                     min={0}
                     value={fee}
                     onChange={(e) => setFee(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#FAFBF9] px-3.5 py-2.5">
+                  <label
+                    htmlFor="practice-telehealth-toggle"
+                    className="cursor-pointer text-xs font-medium text-slate-800 select-none"
+                  >
+                    Telehealth visits
+                  </label>
+                  <ToggleSwitch
+                    id="practice-telehealth-toggle"
+                    size="sm"
+                    checked={acceptsTelehealth}
+                    onChange={setAcceptsTelehealth}
+                    ariaLabel="Accept telehealth consultations"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#FAFBF9] px-3.5 py-2.5">
+                  <label
+                    htmlFor="practice-inperson-toggle"
+                    className="cursor-pointer text-xs font-medium text-slate-800 select-none"
+                  >
+                    In-person visits
+                  </label>
+                  <ToggleSwitch
+                    id="practice-inperson-toggle"
+                    size="sm"
+                    checked={acceptsInPerson}
+                    onChange={setAcceptsInPerson}
+                    ariaLabel="Accept in-person consultations"
                   />
                 </div>
               </div>

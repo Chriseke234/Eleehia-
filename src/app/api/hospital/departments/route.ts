@@ -1,5 +1,7 @@
-import { createDepartmentSchema } from "@/modules/hospitals/service";
-import { recordAuditEvent } from "@/lib/security/audit";
+import {
+  createDepartmentSchema,
+  createHospitalDepartment,
+} from "@/modules/hospitals/service";
 import {
   privateJsonResponse,
   requireApiPortalAccess,
@@ -12,7 +14,8 @@ import {
 
 /**
  * POST /api/hospital/departments
- * Creates a new department within the hospital's isolated workspace.
+ * Creates and persists a new department in `public.hospital_departments`
+ * within the hospital's isolated organisation scope.
  */
 export async function POST(request: Request) {
   try {
@@ -34,7 +37,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const parsed = createDepartmentSchema.safeParse(body);
     if (!parsed.success) {
       return privateJsonResponse(
@@ -46,25 +49,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const created = {
-      id: `dept-${Date.now()}`,
-      name: parsed.data.name,
-      headName: parsed.data.headName,
-      activeClinicians: parsed.data.activeClinicians,
-      dailyCapacity: parsed.data.activeClinicians * 6,
-      status: "active" as const,
-    };
+    const result = await createHospitalDepartment(auth.actor, parsed.data);
+    if (!result.ok) {
+      return privateJsonResponse(
+        { error: result.error },
+        { status: result.status, headers: buildRateLimitHeaders(limit) }
+      );
+    }
 
-    await recordAuditEvent({
-      actorUserId: auth.actor.userId,
-      actorRole: "hospital_admin",
-      action: "hospital.department_create",
-      resourceType: "hospital_departments",
-      accessContext: "hospital_operations",
-      metadata: { departmentName: created.name },
-    });
-
-    return privateJsonResponse(created, {
+    return privateJsonResponse(result.department, {
       status: 201,
       headers: buildRateLimitHeaders(limit),
     });

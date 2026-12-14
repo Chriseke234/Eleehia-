@@ -242,7 +242,9 @@ export async function getAdminSnapshot() {
     profTargetIds.length > 0
       ? supabase
           .from("healthcare_professionals")
-          .select("id, title, specialty, license_number, user_profiles(full_name)")
+          .select(
+            "id, title, specialty, license_number, regulatory_body, user_profiles(full_name)"
+          )
           .in("id", profTargetIds)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
   ]);
@@ -291,7 +293,9 @@ export async function getAdminSnapshot() {
           targetType,
           credentialNumber:
             (prof?.license_number as string) || `REF-${targetId.slice(0, 8)}`,
-          regulatoryBody: regulatoryBodyForType(targetType),
+          regulatoryBody:
+            (typeof prof?.regulatory_body === "string" && prof.regulatory_body) ||
+            regulatoryBodyForType(targetType),
           state: "Nigeria",
           specialty: (prof?.specialty as string | null) ?? null,
           status: v.status as VerificationStatus,

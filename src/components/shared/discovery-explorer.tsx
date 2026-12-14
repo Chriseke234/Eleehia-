@@ -15,6 +15,11 @@ import {
   Stethoscope,
 } from "lucide-react";
 import type { DiscoveryDoctor, DiscoveryHospital } from "@/types/domain";
+import {
+  PRACTITIONER_CATEGORIES,
+  PRACTITIONER_SPECIALTIES,
+  type PractitionerCategoryId,
+} from "@/modules/professionals/cadres";
 import { formatNgn } from "@/lib/utilities/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +39,18 @@ export function DiscoveryExplorer({
   const [query, setQuery] = React.useState("");
   const [stateFilter, setStateFilter] = React.useState("all");
   const [typeFilter, setTypeFilter] = React.useState("all");
+  const [categoryFilter, setCategoryFilter] = React.useState<
+    "all" | PractitionerCategoryId
+  >("all");
+
+  const allowedSpecialtiesForCategory = React.useMemo(() => {
+    if (categoryFilter === "all") return null;
+    return new Set(
+      PRACTITIONER_SPECIALTIES.filter((s) => s.category === categoryFilter).map(
+        (s) => s.value.toLowerCase()
+      )
+    );
+  }, [categoryFilter]);
 
   const filteredInstitutions = initialInstitutions.filter((inst) => {
     const q = query.trim().toLowerCase();
@@ -58,32 +75,57 @@ export function DiscoveryExplorer({
       doc.hospitalName.toLowerCase().includes(q);
     const matchesState =
       stateFilter === "all" || doc.state.toLowerCase() === stateFilter;
-    return matchesQ && matchesState;
+    const matchesCategory =
+      !allowedSpecialtiesForCategory ||
+      allowedSpecialtiesForCategory.has(doc.specialty.toLowerCase()) ||
+      PRACTITIONER_SPECIALTIES.some(
+        (s) =>
+          s.category === categoryFilter &&
+          doc.specialty.toLowerCase().includes(s.value.toLowerCase().split(" ")[0])
+      );
+    return matchesQ && matchesState && matchesCategory;
   });
 
   return (
     <div className="space-y-10">
       {/* Filter Bar */}
       <Card>
-        <CardContent className="p-4 sm:p-5">
+        <CardContent className="space-y-3 p-4 sm:p-5">
           <div className="grid gap-3 md:grid-cols-12">
-            <div className="relative md:col-span-6">
+            <div className="relative md:col-span-4">
               <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search hospitals, specialties, labs, pharmacies, or doctors..."
+                placeholder="Search hospitals, specialties, labs, or practitioners..."
                 className="pl-9"
               />
             </div>
 
             <div className="md:col-span-3">
               <SelectDropdown
+                ariaLabel="Filter by practitioner category"
+                value={categoryFilter}
+                onChange={(v) =>
+                  setCategoryFilter(v as "all" | PractitionerCategoryId)
+                }
+                options={[
+                  { value: "all", label: "All Care Categories" },
+                  ...PRACTITIONER_CATEGORIES.map((c) => ({
+                    value: c.id,
+                    label: c.label,
+                  })),
+                ]}
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <SelectDropdown
                 ariaLabel="Filter by state"
                 value={stateFilter}
                 onChange={setStateFilter}
                 options={[
-                  { value: "all", label: "All States (Nigeria)" },
+                  { value: "all", label: "All States" },
                   { value: "lagos", label: "Lagos" },
                   { value: "fct abuja", label: "FCT Abuja" },
                 ]}

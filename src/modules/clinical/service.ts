@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCadreConfig } from "@/modules/professionals/cadres";
 import type { AuthenticatedActor } from "@/types/domain";
 import { canAccessWorkspace } from "@/lib/security/rbac";
 import { recordAuditEvent } from "@/lib/security/audit";
@@ -70,6 +71,10 @@ export async function getProfessionalSnapshot(actor: AuthenticatedActor) {
     licenseNumber: "Verification pending",
     institution: actor.organisations[0]?.organisationName ?? "Independent Practice",
     verificationStatus: "pending" as "pending" | "verified",
+    cadre: "medical_doctor",
+    cadreLabel: "Medical Doctor (MBBS / MD)",
+    regulatoryBody: "MDCN",
+    canPrescribe: true,
   };
 
   if (!supabase) {
@@ -81,18 +86,40 @@ export async function getProfessionalSnapshot(actor: AuthenticatedActor) {
     };
   }
 
-  const [{ data: prof }, { data: consentRows }] = await Promise.all([
-    supabase
+  let profData: Record<string, unknown> | null = null;
+  const profAttempt = await supabase
+    .from("healthcare_professionals")
+    .select(
+      "title, specialty, license_number, verification_status, profession_cadre, regulatory_body, can_prescribe"
+    )
+    .eq("user_id", actor.userId)
+    .maybeSingle();
+
+  if (profAttempt.error && profAttempt.error.code === "42703") {
+    const legacy = await supabase
       .from("healthcare_professionals")
       .select("title, specialty, license_number, verification_status")
       .eq("user_id", actor.userId)
-      .maybeSingle(),
-    supabase
-      .from("patient_consents")
-      .select("patient_id, scope, purpose, patients(full_name, eleehia_health_id)")
-      .eq("grantee_user_id", actor.userId)
-      .is("revoked_at", null),
-  ]);
+      .maybeSingle();
+    profData = (legacy.data as Record<string, unknown> | null) ?? null;
+  } else {
+    profData = (profAttempt.data as Record<string, unknown> | null) ?? null;
+  }
+
+  const { data: consentRows } = await supabase
+    .from("patient_consents")
+    .select("patient_id, scope, purpose, patients(full_name, eleehia_health_id)")
+    .eq("grantee_user_id", actor.userId)
+    .is("revoked_at", null);
+
+  const prof = profData;
+  const cadreConfig = getCadreConfig(
+    typeof prof?.profession_cadre === "string" ? prof.profession_cadre : null
+  );
+  const canPrescribe =
+    typeof prof?.can_prescribe === "boolean"
+      ? prof.can_prescribe
+      : cadreConfig.canPrescribe;
 
   const authorisedPatients: AuthorisedPatientSummary[] = (consentRows ?? []).map((row) => {
     const pRel = row.patients as
@@ -114,12 +141,18 @@ export async function getProfessionalSnapshot(actor: AuthenticatedActor) {
 
   return {
     clinicianProfile: {
-      fullName: prof?.title ? `${prof.title} ${actor.fullName}` : actor.fullName,
+      fullName: prof?.title ? `${String(prof.title)} ${actor.fullName}` : actor.fullName,
       specialty: (prof?.specialty as string) || baseProfile.specialty,
       licenseNumber: (prof?.license_number as string) || baseProfile.licenseNumber,
       institution: baseProfile.institution,
       verificationStatus:
         prof?.verification_status === "verified" ? ("verified" as const) : ("pending" as const),
+      cadre: cadreConfig.id,
+      cadreLabel: cadreConfig.label,
+      regulatoryBody:
+        (typeof prof?.regulatory_body === "string" && prof.regulatory_body) ||
+        cadreConfig.regulatoryBody,
+      canPrescribe,
     },
     authorisedPatients,
     recentPrescriptions: [] as IssuedPrescription[],
@@ -147,6 +180,25 @@ export async function issueAuditedPrescription(params: {
       error: "Consent required: No active patient authorisation found for this patient.",
       status: 403,
     };
+  }
+
+  // Server-side scope-of-practice guardrail: non-prescribing cadres cannot issue Rx
+  const supabase = await createSupabaseServerClient();
+  if (supabase) {
+    const { data: profRow } = await supabase
+      .from("healthcare_professionals")
+      .select("can_prescribe")
+      .eq("user_id", actor.userId)
+      .maybeSingle();
+
+    if (profRow && profRow.can_prescribe === false) {
+      return {
+        ok: false,
+        error:
+          "Scope of practice restriction: Your verified healthcare cadre does not include independent prescribing privileges.",
+        status: 403,
+      };
+    }
   }
 
   const prescription: IssuedPrescription = {
