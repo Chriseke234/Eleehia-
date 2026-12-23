@@ -34,8 +34,8 @@ function VerificationPendingInner() {
           : "/doctor";
 
   const onboardingHref = isFacility
-    ? "/hospital/onboarding"
-    : "/doctor/onboarding";
+    ? "/hospital/onboarding?update=1"
+    : "/doctor/onboarding?update=1";
 
   const isRejected = status === "rejected" || status === "suspended";
   const isIncomplete = status === "incomplete";

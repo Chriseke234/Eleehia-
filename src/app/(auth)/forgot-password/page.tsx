@@ -24,20 +24,27 @@ export default function ForgotPasswordPage() {
       return;
     }
 
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email.trim(),
-      {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent("/reset-password")}`,
+        }
+      );
+
+      setLoading(false);
+      if (resetError) {
+        setError(resetError.message);
+        return;
       }
-    );
 
-    setLoading(false);
-    if (resetError) {
-      setError(resetError.message);
-      return;
+      setSubmitted(true);
+    } catch {
+      setLoading(false);
+      setError(
+        "Unable to send the reset link right now. Please check your connection and try again."
+      );
     }
-
-    setSubmitted(true);
   }
 
   return (

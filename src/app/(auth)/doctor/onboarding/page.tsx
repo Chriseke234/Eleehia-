@@ -99,57 +99,85 @@ export default function DoctorOnboardingPage() {
       return;
     }
 
-    if (mode === "signin") {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (signInError) {
-        setLoading(false);
-        setError(signInError.message);
+    try {
+      if (mode === "signin") {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (signInError) {
+          setLoading(false);
+          setError(signInError.message);
+          return;
+        }
+        let destination = "/doctor";
+        try {
+          const res = await fetch("/api/auth/session", { cache: "no-store" });
+          if (res.ok) {
+            const sessionData = (await res.json()) as {
+              authenticated?: boolean;
+              accessibleWorkspaces?: string[];
+              homeRoute?: string;
+            };
+            if (
+              sessionData.authenticated &&
+              !sessionData.accessibleWorkspaces?.includes("professional") &&
+              sessionData.homeRoute
+            ) {
+              destination = sessionData.homeRoute;
+            }
+          }
+        } catch {
+          // Default safely to /doctor
+        }
+        window.location.assign(destination);
         return;
       }
-      window.location.assign("/doctor");
-      return;
-    }
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${selectedCadre.defaultWorkspacePath}`,
-        data: {
-          full_name: fullName.trim(),
-          onboarding_track: "healthcare_professional",
-          practitioner_category: category,
-          profession_cadre: selectedCadre.id,
-          specialty,
-          qualification: qualification.trim(),
-          regulatory_body: selectedCadre.regulatoryBody,
-          can_prescribe: selectedCadre.canPrescribe,
-          role_permissions: selectedCadre.permissions,
-          license_number: licenseNumber.trim(),
-          practice_name: practiceName.trim(),
-          verification_document_name: credentialFile?.name ?? null,
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(selectedCadre.defaultWorkspacePath)}`,
+          data: {
+            full_name: fullName.trim(),
+            requested_role: "healthcare_professional",
+            onboarding_track: "healthcare_professional",
+            practitioner_category: category,
+            profession_cadre: selectedCadre.id,
+            specialty,
+            qualification: qualification.trim(),
+            regulatory_body: selectedCadre.regulatoryBody,
+            can_prescribe: selectedCadre.canPrescribe,
+            role_permissions: selectedCadre.permissions,
+            license_number: licenseNumber.trim(),
+            practice_name: practiceName.trim(),
+            verification_document_name: credentialFile?.name ?? null,
+          },
         },
-      },
-    });
+      });
 
-    if (signUpError) {
+      if (signUpError) {
+        setLoading(false);
+        setError(signUpError.message);
+        return;
+      }
+
+      if (data.session) {
+        window.location.assign(selectedCadre.defaultWorkspacePath);
+        return;
+      }
+
       setLoading(false);
-      setError(signUpError.message);
-      return;
+      setStatusMessage(
+        `Application received for ${selectedSpecialtyObj?.label ?? specialty} (${selectedCadre.regulatoryBody}). Confirm your email address, and our verification desk will review your licence before activating your workspace.`
+      );
+    } catch {
+      setLoading(false);
+      setError(
+        "Unable to reach the authentication service. Please check your internet connection and try again."
+      );
     }
-
-    if (data.session) {
-      window.location.assign(selectedCadre.defaultWorkspacePath);
-      return;
-    }
-
-    setLoading(false);
-    setStatusMessage(
-      `Application received for ${selectedSpecialtyObj?.label ?? specialty} (${selectedCadre.regulatoryBody}). Confirm your email address, and our verification desk will review your licence before activating your workspace.`
-    );
   }
 
   return (

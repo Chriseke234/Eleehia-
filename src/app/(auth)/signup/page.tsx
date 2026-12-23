@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { resolvePostAuthDestination } from "@/lib/security/auth-routing";
 import {
   AUTH_INPUT_CLASS,
   GoogleAuthButton,
@@ -16,8 +17,15 @@ import {
  * Strictly creates a patient account only — practitioners and facilities
  * register through their dedicated verification onboarding portals.
  */
-export default function SignupPage() {
+function SignupFormInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get("next");
+  const safeNext = resolvePostAuthDestination({
+    next: nextParam,
+    roles: ["patient"],
+    fallback: "/patient",
+  });
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -33,37 +41,44 @@ export default function SignupPage() {
 
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
-      router.push("/patient");
+      router.push(safeNext);
       return;
     }
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=/patient`,
-        data: {
-          full_name: fullName.trim(),
-          requested_role: "patient",
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+          data: {
+            full_name: fullName.trim(),
+            requested_role: "patient",
+          },
         },
-      },
-    });
+      });
 
-    if (signUpError) {
+      if (signUpError) {
+        setLoading(false);
+        setError(signUpError.message);
+        return;
+      }
+
+      if (data.session) {
+        window.location.assign(safeNext);
+        return;
+      }
+
       setLoading(false);
-      setError(signUpError.message);
-      return;
+      setStatusMessage(
+        "Your personal health account is ready. Check your email inbox to confirm your address — the link will sign you in automatically."
+      );
+    } catch {
+      setLoading(false);
+      setError(
+        "Unable to reach the registration service. Please check your internet connection and try again."
+      );
     }
-
-    if (data.session) {
-      window.location.assign("/patient");
-      return;
-    }
-
-    setLoading(false);
-    setStatusMessage(
-      "Your personal health account is ready. Check your email inbox to confirm your address — the link will sign you in automatically."
-    );
   }
 
   return (
@@ -164,7 +179,7 @@ export default function SignupPage() {
           </button>
 
           <GoogleAuthButton
-            nextPath="/patient"
+            nextPath={safeNext}
             label="Sign Up with Google"
             onError={setError}
           />
@@ -175,7 +190,11 @@ export default function SignupPage() {
         <p>
           Already have an account?{" "}
           <Link
-            href="/login"
+            href={
+              nextParam
+                ? `/login?next=${encodeURIComponent(nextParam)}`
+                : "/login"
+            }
             className="font-semibold text-[#1D4E38] hover:underline"
           >
             Sign In
@@ -199,5 +218,19 @@ export default function SignupPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="py-12 text-center text-xs text-slate-500">
+          Loading sign-up form...
+        </div>
+      }
+    >
+      <SignupFormInner />
+    </React.Suspense>
   );
 }

@@ -25,7 +25,23 @@ const AUTH_GATE_PATHS = new Set([
  * Also redirects already-signed-in users away from auth pages directly to
  * their active workspace with zero login-form flash.
  */
+const AUTH_ALIAS_REDIRECTS: Record<string, string> = {
+  "/sign-in": "/login",
+  "/signin": "/login",
+  "/sign-up": "/signup",
+  "/register": "/signup",
+};
+
 export async function updateSupabaseSession(request: NextRequest) {
+  const aliasTarget = AUTH_ALIAS_REDIRECTS[request.nextUrl.pathname.toLowerCase()];
+  if (aliasTarget) {
+    const aliasUrl = new URL(aliasTarget, request.url);
+    request.nextUrl.searchParams.forEach((value, key) => {
+      aliasUrl.searchParams.set(key, value);
+    });
+    return NextResponse.redirect(aliasUrl);
+  }
+
   // If Supabase OAuth or email confirmation falls back to `/?code=...`,
   // forward seamlessly to `/auth/callback` so the session is exchanged.
   if (
@@ -78,9 +94,15 @@ export async function updateSupabaseSession(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     const { pathname, searchParams } = request.nextUrl;
+    const isUpdatingOnboarding =
+      (pathname === "/doctor/onboarding" ||
+        pathname === "/hospital/onboarding") &&
+      searchParams.get("update") === "1";
+
     if (
       user &&
       AUTH_GATE_PATHS.has(pathname) &&
+      !isUpdatingOnboarding &&
       searchParams.get("status") !== "suspended"
     ) {
       const [{ data: profile }, { data: roleRows }] = await Promise.all([

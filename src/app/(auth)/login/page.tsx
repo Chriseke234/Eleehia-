@@ -278,7 +278,11 @@ function LoginFormInner() {
         <p>
           Don&apos;t have an account?{" "}
           <Link
-            href="/signup"
+            href={
+              searchParams.get("next")
+                ? `/signup?next=${encodeURIComponent(searchParams.get("next")!)}`
+                : "/signup"
+            }
             className="font-semibold text-[#1D4E38] hover:underline"
           >
             Sign Up

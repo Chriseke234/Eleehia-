@@ -35,13 +35,21 @@ export default function ResetPasswordPage() {
       return;
     }
 
-    const { error: updateError } = await supabase.auth.updateUser({
-      password,
-    });
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({
+        password,
+      });
 
-    if (updateError) {
+      if (updateError) {
+        setLoading(false);
+        setError(updateError.message);
+        return;
+      }
+    } catch {
       setLoading(false);
-      setError(updateError.message);
+      setError(
+        "Unable to update your password right now. Please check your connection and try again."
+      );
       return;
     }
 

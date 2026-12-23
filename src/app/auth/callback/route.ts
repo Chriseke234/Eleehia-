@@ -101,6 +101,17 @@ export async function GET(request: NextRequest) {
     return redirectResponse;
   }
 
+  // If the user refreshed `/auth/callback` after their session was already established,
+  // send them straight to their destination instead of showing an expired-link error.
+  const {
+    data: { user: existingUser },
+  } = await supabase.auth.getUser();
+  if (existingUser) {
+    return NextResponse.redirect(new URL(safeNext, origin), {
+      headers: PRIVATE_NO_STORE_HEADERS,
+    });
+  }
+
   return NextResponse.redirect(
     new URL("/login?error=auth_callback_failed", origin),
     { headers: PRIVATE_NO_STORE_HEADERS }

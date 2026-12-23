@@ -47,51 +47,94 @@ export default function HospitalOnboardingPage() {
       return;
     }
 
-    if (mode === "signin") {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (signInError) {
-        setLoading(false);
-        setError(signInError.message);
+    try {
+      if (mode === "signin") {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (signInError) {
+          setLoading(false);
+          setError(signInError.message);
+          return;
+        }
+        let destination = "/hospital";
+        try {
+          const res = await fetch("/api/auth/session", { cache: "no-store" });
+          if (res.ok) {
+            const sessionData = (await res.json()) as {
+              authenticated?: boolean;
+              accessibleWorkspaces?: string[];
+              homeRoute?: string;
+            };
+            if (sessionData.authenticated) {
+              if (sessionData.accessibleWorkspaces?.includes("hospital")) {
+                destination = "/hospital";
+              } else if (
+                sessionData.accessibleWorkspaces?.includes("laboratory")
+              ) {
+                destination = "/laboratory";
+              } else if (
+                sessionData.accessibleWorkspaces?.includes("pharmacy")
+              ) {
+                destination = "/pharmacy";
+              } else if (sessionData.homeRoute) {
+                destination = sessionData.homeRoute;
+              }
+            }
+          }
+        } catch {
+          // Default safely to /hospital
+        }
+        window.location.assign(destination);
         return;
       }
-      window.location.assign("/hospital");
-      return;
-    }
 
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback?next=${selectedFacility.workspacePath}`,
-        data: {
-          full_name: representativeName.trim(),
-          onboarding_track: `${facilityType}_institution`,
-          org_type: facilityType,
-          hospital_name: hospitalName.trim(),
-          registration_number: registrationNumber.trim(),
-          city: city.trim(),
+      const requestedRole =
+        facilityType === "laboratory"
+          ? "laboratory_admin"
+          : facilityType === "pharmacy"
+            ? "pharmacy_admin"
+            : "hospital_admin";
+
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(selectedFacility.workspacePath)}`,
+          data: {
+            full_name: representativeName.trim(),
+            requested_role: requestedRole,
+            onboarding_track: `${facilityType}_institution`,
+            org_type: facilityType,
+            hospital_name: hospitalName.trim(),
+            registration_number: registrationNumber.trim(),
+            city: city.trim(),
+          },
         },
-      },
-    });
+      });
 
-    if (signUpError) {
+      if (signUpError) {
+        setLoading(false);
+        setError(signUpError.message);
+        return;
+      }
+
+      if (data.session) {
+        window.location.assign(selectedFacility.workspacePath);
+        return;
+      }
+
       setLoading(false);
-      setError(signUpError.message);
-      return;
+      setStatusMessage(
+        `${selectedFacility.label} application submitted. Confirm your email address; our verification desk will review your accreditation and activate your isolated facility workspace.`
+      );
+    } catch {
+      setLoading(false);
+      setError(
+        "Unable to reach the authentication service. Please check your internet connection and try again."
+      );
     }
-
-    if (data.session) {
-      window.location.assign(selectedFacility.workspacePath);
-      return;
-    }
-
-    setLoading(false);
-    setStatusMessage(
-      `${selectedFacility.label} application submitted. Confirm your email address; our verification desk will review your accreditation and activate your isolated facility workspace.`
-    );
   }
 
   return (
