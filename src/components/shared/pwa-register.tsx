@@ -24,12 +24,14 @@ function isStandaloneMode(): boolean {
   );
 }
 
-function isIosSafari(): boolean {
+function isIosOrIpadOs(): boolean {
   if (typeof window === "undefined") return false;
   const ua = window.navigator.userAgent;
-  const isIos = /iPad|iPhone|iPod/.test(ua);
-  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
-  return isIos && isSafari;
+  const isClassicIos = /iPad|iPhone|iPod/.test(ua);
+  const isModernIpad =
+    window.navigator.platform === "MacIntel" &&
+    window.navigator.maxTouchPoints > 1;
+  return isClassicIos || isModernIpad;
 }
 
 function wasRecentlyDismissed(): boolean {
@@ -58,14 +60,16 @@ export function PwaRegister() {
   const [installing, setInstalling] = React.useState(false);
   const [cookieReady, setCookieReady] = React.useState(false);
 
-  // 1. Always-on Service Worker registration
+  // 1. Always-on Service Worker registration with cache bypass for immediate updates
   React.useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
       return;
     }
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Non-blocking registration
-    });
+    navigator.serviceWorker
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+      .catch(() => {
+        // Non-blocking registration
+      });
   }, []);
 
   // 2. Coordinate with Cookie Consent Banner so prompts never stack/overlap
@@ -102,7 +106,7 @@ export function PwaRegister() {
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("appinstalled", handleAppInstalled);
 
-    if (isIosSafari()) {
+    if (isIosOrIpadOs()) {
       setIosGuideVisible(true);
     }
 
@@ -140,14 +144,19 @@ export function PwaRegister() {
     }
   }
 
-  const shouldShow = cookieReady && (Boolean(deferredPrompt) || iosGuideVisible);
+  // Never trap native `beforeinstallprompt` behind cookieReady — show it immediately
+  // (positioned cleanly above the cookie banner if consent hasn't been set yet).
+  const shouldShow =
+    Boolean(deferredPrompt) || (cookieReady && iosGuideVisible);
   if (!shouldShow) return null;
 
   return (
     <aside
       role="region"
       aria-label="Install Eleehia app"
-      className="fixed inset-x-0 bottom-0 z-40 p-3 sm:left-auto sm:right-4 sm:bottom-4 sm:max-w-sm sm:p-0"
+      className={`fixed inset-x-0 z-40 p-3 sm:left-auto sm:right-4 sm:max-w-sm sm:p-0 ${
+        cookieReady ? "bottom-0 sm:bottom-4" : "top-16 sm:top-auto sm:bottom-24"
+      }`}
     >
       <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-xl shadow-slate-950/10 backdrop-blur-md">
         <div className="flex items-start gap-3">

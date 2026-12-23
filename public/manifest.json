@@ -3,14 +3,24 @@
   "name": "Eleehia — Access and understand your health",
   "short_name": "Eleehia",
   "description": "Access and understand your health records, lab results, prescriptions, and doctor visits in one private place.",
+  "lang": "en",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "background_color": "#FAFBF9",
   "theme_color": "#2E6B4E",
-  "orientation": "portrait-primary",
+  "orientation": "any",
+  "prefer_related_applications": false,
   "categories": ["health", "medical", "lifestyle"],
   "icons": [
+    {
+      "src": "/icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
