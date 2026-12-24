@@ -46,8 +46,7 @@ export async function createSupabaseServerClient() {
  * and must NEVER be exposed to browser code or public env variables.
  */
 export function createSupabaseAdminClient() {
-  const { url } = getSupabaseEnv();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const { url, serviceRoleKey } = getSupabaseEnv();
   if (!url || !serviceRoleKey) {
     return null;
   }

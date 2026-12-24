@@ -1,5 +1,8 @@
 import crypto from "node:crypto";
-import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+} from "@/lib/supabase/server";
 import { hasAdminPermission, isSuperAdmin } from "@/lib/security/rbac";
 import type { AdminPermission, AuthenticatedActor } from "@/types/domain";
 
@@ -126,7 +129,16 @@ export async function createAdminInvitation(params: {
   targetTier: AdminTier;
   requestedPermissions: AdminPermission[];
   expiresInHours?: number;
-}): Promise<{ ok: boolean; invitationId?: string; expiresAt?: string; error?: string }> {
+  origin?: string;
+}): Promise<{
+  ok: boolean;
+  invitationId?: string;
+  expiresAt?: string;
+  emailSent?: boolean;
+  invitePath?: string;
+  error?: string;
+  status?: number;
+}> {
   const verdict = evaluateAdminProvisioningRequest({
     actor: params.actor,
     targetEmail: params.targetEmail,
@@ -135,27 +147,30 @@ export async function createAdminInvitation(params: {
   });
 
   if (!verdict.allowed) {
-    return { ok: false, error: verdict.reason };
+    return { ok: false, error: verdict.reason, status: 403 };
   }
 
-  const admin = createSupabaseAdminClient();
-  if (!admin) {
+  const serviceAdmin = createSupabaseAdminClient();
+  const dbClient = serviceAdmin ?? (await createSupabaseServerClient());
+  if (!dbClient) {
     return {
       ok: false,
-      error: "Server-side administrative database credentials are not configured.",
+      error: "Database connection is not configured.",
+      status: 503,
     };
   }
 
+  const normalizedEmail = params.targetEmail.trim().toLowerCase();
   const rawToken = crypto.randomBytes(32).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
   const expiresAt = new Date(
     Date.now() + (params.expiresInHours ?? 48) * 3600 * 1000
   ).toISOString();
 
-  const { data, error } = await admin
+  const { data, error } = await dbClient
     .from("admin_invitations")
     .insert({
-      email: params.targetEmail.trim().toLowerCase(),
+      email: normalizedEmail,
       target_tier: params.targetTier,
       assigned_permissions: params.requestedPermissions,
       invitation_token_hash: tokenHash,
@@ -168,20 +183,60 @@ export async function createAdminInvitation(params: {
     .single();
 
   if (error || !data) {
-    return { ok: false, error: error?.message ?? "Failed to create invitation." };
+    return {
+      ok: false,
+      error:
+        error?.message?.includes("row-level security")
+          ? "Database permission policy blocked creating this invitation. Run migration 0021_admin_invitations_rls_policies.sql in Supabase SQL Editor or set SUPABASE_SERVICE_ROLE_KEY."
+          : error?.message ?? "Failed to create invitation.",
+      status: 500,
+    };
   }
 
-  await admin.from("admin_activity_logs").insert({
-    admin_user_id: params.actor.userId,
-    action: "admin_invitation_created",
-    target_type: "admin_invitation",
-    target_id: data.id,
-    reason: `Provisioned ${params.targetTier} invitation for ${params.targetEmail}`,
-    metadata: {
-      targetTier: params.targetTier,
-      permissions: params.requestedPermissions,
-    },
-  });
+  // Non-fatal activity log append
+  try {
+    await dbClient.from("admin_activity_logs").insert({
+      admin_user_id: params.actor.userId,
+      action: "admin_invitation_created",
+      target_type: "admin_invitation",
+      target_id: data.id,
+      reason: `Provisioned ${params.targetTier} invitation for ${normalizedEmail}`,
+      metadata: {
+        targetTier: params.targetTier,
+        permissions: params.requestedPermissions,
+      },
+    });
+  } catch {
+    // Do not fail invitation creation if activity log RLS is stricter
+  }
 
-  return { ok: true, invitationId: data.id as string, expiresAt };
+  // Dispatch Supabase Auth invitation email when service-role credentials are available
+  let emailSent = false;
+  if (serviceAdmin) {
+    try {
+      const baseOrigin =
+        params.origin ||
+        process.env.NEXT_PUBLIC_APP_URL ||
+        "https://eleehia.com";
+      const { error: emailErr } =
+        await serviceAdmin.auth.admin.inviteUserByEmail(normalizedEmail, {
+          redirectTo: `${baseOrigin.replace(/\/$/, "")}/auth/callback?next=${encodeURIComponent("/invite/accept")}`,
+          data: {
+            invited_admin: true,
+            target_tier: params.targetTier,
+          },
+        });
+      emailSent = !emailErr;
+    } catch {
+      emailSent = false;
+    }
+  }
+
+  return {
+    ok: true,
+    invitationId: data.id as string,
+    expiresAt,
+    emailSent,
+    invitePath: "/invite/accept",
+  };
 }

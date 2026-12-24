@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import {
+  Check,
   CheckCircle2,
+  Copy,
   Landmark,
   Loader2,
   Mail,
@@ -76,8 +78,24 @@ export function AdminGovernanceAndFinance({
   ]);
   const [loading, setLoading] = React.useState(false);
   const [revokingId, setRevokingId] = React.useState<string | null>(null);
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
+  const [lastInviteLink, setLastInviteLink] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+
+  async function copyInviteLink(tag: string, path = "/invite/accept") {
+    const fullUrl =
+      typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedId(tag);
+      window.setTimeout(() => {
+        setCopiedId((current) => (current === tag ? null : current));
+      }, 2000);
+    } catch {
+      // Clipboard API fallback ignored safely
+    }
+  }
 
   function togglePerm(perm: AdminPermission) {
     setSelectedPerms((prev) =>
@@ -118,8 +136,12 @@ export function AdminGovernanceAndFinance({
           },
           ...prev,
         ]);
+        const invitePath = String(data.invitePath ?? "/invite/accept");
+        setLastInviteLink(invitePath);
         setFeedback(
-          `Authorised administrator invitation created for ${inviteEmail}.`
+          data.emailSent
+            ? `Invitation created and email sent to ${inviteEmail}. You can also copy the activation link below.`
+            : `Invitation created for ${inviteEmail}. Copy the activation link below and share it with them to sign in and activate admin access.`
         );
         setInviteEmail("");
       }
@@ -334,20 +356,35 @@ export function AdminGovernanceAndFinance({
                   </div>
 
                   {inv.status === "pending" && canProvisionAdmins && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={revokingId === inv.id}
-                      onClick={() => void handleRevokeInvitation(inv)}
-                    >
-                      {revokingId === inv.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      Revoke
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void copyInviteLink(inv.id)}
+                      >
+                        {copiedId === inv.id ? (
+                          <Check className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {copiedId === inv.id ? "Copied" : "Copy Link"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={revokingId === inv.id}
+                        onClick={() => void handleRevokeInvitation(inv)}
+                      >
+                        {revokingId === inv.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        Revoke
+                      </Button>
+                    </div>
                   )}
                 </div>
               ))}
@@ -427,9 +464,27 @@ export function AdminGovernanceAndFinance({
                 )}
 
                 {feedback && (
-                  <div className="flex items-center gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE] px-3 py-2 text-xs text-[#1D4E38]">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{feedback}</span>
+                  <div className="flex flex-col gap-2 rounded-xl border border-[#C6DFD2] bg-[#EAF3EE] px-3.5 py-2.5 text-xs text-[#1D4E38] sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{feedback}</span>
+                    </div>
+                    {lastInviteLink && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 shrink-0 bg-white"
+                        onClick={() => void copyInviteLink("latest", lastInviteLink)}
+                      >
+                        {copiedId === "latest" ? (
+                          <Check className="h-3.5 w-3.5 text-[#2E6B4E]" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        {copiedId === "latest" ? "Copied link" : "Copy invite link"}
+                      </Button>
+                    )}
                   </div>
                 )}
 

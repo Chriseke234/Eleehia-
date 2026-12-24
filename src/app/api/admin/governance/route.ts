@@ -58,16 +58,28 @@ export async function POST(request: Request) {
     );
   }
 
+  const requestOrigin = (() => {
+    try {
+      return new URL(request.url).origin;
+    } catch {
+      return undefined;
+    }
+  })();
+
   const result = await createAdminInvitation({
     actor: auth.actor,
     targetEmail: parsed.data.email,
     targetTier: parsed.data.targetTier,
     requestedPermissions: parsed.data.permissions,
     expiresInHours: parsed.data.expiresInHours,
+    origin: requestOrigin,
   });
 
   if (!result.ok) {
-    return privateJsonResponse({ error: result.error }, { status: 403 });
+    return privateJsonResponse(
+      { error: result.error },
+      { status: result.status ?? 403 }
+    );
   }
 
   return privateJsonResponse(result, {
